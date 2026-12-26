@@ -1,6 +1,25 @@
 # CLI and offline data
 
-The command examples use the installed `license-index` compatibility entry point from License Tools. You can use `license-tools` with the same options. For an installed application, prefix source commands with `license-tools --root PATH_TO_INDEX` in place of `license-index`. Use `--dataset KNOWLEDGE.zip` for offline data or run the launchers inside the portable application. The Index source launcher is reserved for maintenance. See [installation and version selection](../README.md).
+## Installation and version selection
+
+For an extracted portable installation, use Python 3.11 or newer. From the directory containing the launchers, run `./license-tools --version` on Unix or `.\license-tools.cmd --version` in Windows PowerShell. Restore the Unix executable bits with `chmod +x license-tools license-index` if your ZIP reader discarded them. For a local wheel installation place all three verified wheels in one directory and run the following in a clean virtual environment.
+
+```sh
+python -I -m pip install --no-index --find-links PATH_TO_WHEELS software-commons-license-tools==1.0.0.dev1
+license-tools --dataset KNOWLEDGE.zip --dataset-sha256 DOCUMENT_SHA256 interpret
+```
+
+Compare the ZIP and software digests to a trusted external inventory before executing anything. The document digest is the SHA-256 of the canonical `knowledge.json`, distinct from the ZIP digest. Provide it from an independent record. The [tested source revisions](revisions.json) identify the interpreter and Index adapter. Use the detailed scope and edition in the returned evidence. An exception target may have multiple identifiers. Only the exact applicable base expression and conditions establish the scope of the observation.
+
+`--dataset`, pinned portable reads and `interpret` for License Index replay the archived claims and bindings. Ordinary portable commands check the local files they use. Use `validate` for a full check. A valid archive remains an observation. It cannot authorize an installed license, establish legal suitability or supply a qualified recommendation.
+
+## Development
+
+From a License Tools source checkout with clean siblings at the [recorded revisions](revisions.json), run `python -I -B scripts/verify.py --index ../license-index --engine ../commons-engine`. This checks the source identities and assembles a temporary test installation. The portable application contains the runtime and reference material. Development scripts are available in the [License Tools repository](https://github.com/software-commons/license-tools).
+
+## Commands
+
+The command examples use the installed `license-index` compatibility entry point from License Tools. You can use `license-tools` with the same options. For an installed application, prefix source commands with `license-tools --root PATH_TO_INDEX` in place of `license-index`. Use `--dataset KNOWLEDGE.zip` for offline data or run the launchers inside the portable application. The Index source launcher is reserved for maintenance. See [installation and version selection](CLI.md#installation-and-version-selection).
 
 In a source checkout, set `--policy PATH` to the root of the [pinned SCES checkout](https://github.com/software-commons/.github/tree/71bd4a3e651253ede1e4506e4db6781043ff4837) (`sces-v1.0.1`). To inspect the selected evidence for a pair, run `license-index compare MIT Apache-2.0 --policy PATH --detailed`. Without the policy, Compare in a source checkout uses provisional descriptions. In an adaptive offline ZIP, omit `--policy` to inspect archived observations.
 

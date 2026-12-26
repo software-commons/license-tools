@@ -1,6 +1,6 @@
 # Compare, Choose and Generate licenses
 
-The command examples use the installed `license-index` compatibility entry point from License Tools. You can use `license-tools` with the same options. For an installed application, prefix source commands with `license-tools --root PATH_TO_INDEX` in place of `license-index`. Use `--dataset KNOWLEDGE.zip` for offline data or run the launchers inside the portable application. The Index source launcher is reserved for maintenance. See [installation and version selection](../README.md).
+The command examples use the installed `license-index` compatibility entry point from License Tools. You can use `license-tools` with the same options. For an installed application, prefix source commands with `license-tools --root PATH_TO_INDEX` in place of `license-index`. Use `--dataset KNOWLEDGE.zip` for offline data or run the launchers inside the portable application. The Index source launcher is reserved for maintenance. See [installation and version selection](CLI.md#installation-and-version-selection).
 
 Use `license-index compare` to inspect two editions directly, `license-index choose`
 to narrow a set of candidates, or `license-index generate` to explore a custom
@@ -3075,7 +3075,7 @@ parents must match. If you add `activate_any`, at least one of those parents
 must also match. A conditional grant can satisfy a permission prerequisite
 for asking a follow-up. It does not settle the answer to that follow-up.
 
-The [integration suite](../README.md#development) reads this example directly in `test_documented_question_across_choose_compare_and_generate`.
+The [integration suite](CLI.md#development) reads this example directly in `test_documented_question_across_choose_compare_and_generate`.
 
 With only the parent permission recorded, Choose cannot recommend either
 fixture for the new requirement. Compare reports insufficient evidence on
@@ -3323,11 +3323,11 @@ consider legal review. Archive observations are labeled as unverified.
 
 ## Release preflight
 
-The [Index maintainer guide](https://github.com/software-commons/license-index/blob/main/docs/ADAPTIVE_LICENSING.md#release-preflight) covers evidence closure, protected review and historical consumer rehearsal. Select the exact Index commit in [revisions.json](../revisions.json) for this application build.
+The [Index maintainer guide](https://github.com/software-commons/license-index/blob/main/docs/ADAPTIVE_LICENSING.md#release-preflight) covers evidence closure, protected review and historical consumer rehearsal. Select the exact Index commit in [revisions.json](revisions.json) for this application build.
 
 ## Check the active selection and an extracted archive
 
-Run the [pinned integration suite](../README.md#development) with both source checkouts. It checks selection scope, the historical profiles, fictional v23 inputs, the five-file ZIP and stale confirmations. See `tests/test_selected_scope_integration.py`, `test_active_licensing_projection.py`, `test_v23_package_candidate.py` and `test_cli.py`. A fixture result grants no publishing authority.
+Run the [pinned integration suite](CLI.md#development) with both source checkouts. It checks selection scope, the historical profiles, fictional v23 inputs, the five-file ZIP and stale confirmations. See `tests/test_selected_scope_integration.py`, `test_active_licensing_projection.py`, `test_v23_package_candidate.py` and `test_cli.py`. A fixture result grants no publishing authority.
 
 To check an existing offline distribution, extract it into a fresh directory
 and run the following commands there. Use a new destination outside the

@@ -12,7 +12,7 @@ from license_index.atomic_file import write_license
 from license_index.distribution import (
     BUNDLE_SUPPORT, QUALIFICATION_SCOPE, archive_entry, bundle_members, validate_build_destination,
 )
-from license_index.product import observation_catalog, open_product
+from license_index.product import observation_catalog, open_interpreter, open_product
 from license_index.records import VERSION, require
 
 HERE = Path(__file__).resolve().parent
@@ -21,7 +21,7 @@ ENGINE_FILES = ("__init__", "__main__", "algorithms", "definitions", "expression
 APPLICATION_FILES = ("__init__", "__main__", "generation_engine", "index", "li_install",
                      "licensing_cli", "offline", "selection_engine")
 LAUNCHERS = ("license-index", "license-index.cmd", "run_isolated.py", "NOTICE")
-MANUALS = ("CLI.md", "ADAPTIVE_LICENSING.md", "WORKFLOWS.md")
+MANUALS = ("CLI.md", "ADAPTIVE_LICENSING.md", "WORKFLOWS.md", "revisions.json")
 
 
 def _program():
@@ -74,17 +74,12 @@ def bundle_application(catalog, args):
 def assemble(path, output, sha256=None):
     """Ship the data and explicit, installer-owned runtime files in a portable distribution."""
     engine, payload, document = open_product(path, sha256=sha256)
-    require("LICENSE" in payload and "catalog.json" in payload, "missing rights or discovery records")
-    with observation_catalog(payload) as catalog:
-        # This full offline check verifies scoped findings and attached claim dependencies.
-        from license_index.knowledge import load_knowledge
-        load_knowledge(catalog, None)
     result = _archive(output, {**payload, "knowledge.json": document})
     return {**result, "identity": engine.identity}
 
 
 def interpret(path, args):
-    engine = Engine.open(path, sha256=args.dataset_sha256)
+    engine = open_interpreter(path, sha256=args.dataset_sha256)
     if args.operation is None:
         require(args.input is None, "choose an operation before supplying input")
         return engine.describe()
@@ -108,18 +103,19 @@ def dispatch(args, execute):
         packaged = (args.root / "knowledge.json").is_file()
         require(args.dataset_sha256 is None or packaged,
                 "a dataset pin requires a knowledge package")
-        # Local legacy commands consume their usual verified files. They cannot
-        # issue a qualified offline result. A pin always checks the whole view.
-        if packaged:
-            require(not getattr(args, "policy", None), "an offline package cannot acquire current SCES authority")
-            require(args.command != "knowledge", "build a new knowledge edition from a checked Index checkout")
-            if args.command == "validate" or (args.dataset_sha256 is not None and args.command != "bundle"):
-                open_product(args.root, sha256=args.dataset_sha256)
-        return execute(Catalog(args.root), args)
+        if not packaged:
+            return execute(Catalog(args.root), args)
+        package = args.root
     require(not getattr(args, "policy", None), "an offline package cannot acquire current SCES authority")
     require(args.command != "knowledge", "build a new knowledge edition from a checked Index checkout")
     if args.command == "bundle":
+        if package.is_dir():
+            validate_build_destination(package, args.output)
         return assemble(package, args.output, args.dataset_sha256), None
-    _, payload, _ = open_product(package, sha256=args.dataset_sha256)
-    with observation_catalog(payload) as catalog:
-        return execute(catalog, args)
+    # Legacy portable commands read their usual checked files. A request for
+    # verification or a pin always consumes the same frozen bytes we replay.
+    if args.dataset is None and args.dataset_sha256 is None and args.command != "validate":
+        return execute(Catalog(package), args)
+    engine, payload = Engine.open_product(package, sha256=args.dataset_sha256)
+    with observation_catalog(engine, payload) as (catalog, observations, _):
+        return execute(catalog, args, observations=observations)

@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           repository: software-commons/license-index
-          ref: 9c6f1ff009086c13384aaecaccf6d62de10acc75
+          ref: f5acb4bff1c16a9c61e234f16a6e516a08e881a5
           path: index
           fetch-depth: 0
           persist-credentials: false
@@ -66,4 +66,4 @@ jobs:
         run: |
           python -I -B index/tools/run_isolated.py index knowledge knowledge.zip --policy policy
           python -I -B suite/scripts/installed.py --index index --wheels first second \
-            --dataset knowledge.zip --sha256 4ae8017195e39e8d88de2ad0e643532dc104cc112e24a80ac52938ed24eb1c01
+            --dataset knowledge.zip --sha256 17b2e30ce586cb77938480e92da94c3d171f655a7857a352192bbdc9b3899aed

@@ -4355,7 +4355,16 @@ def _topic_text(pair, entries):
     return "\n".join(_terminal_safe_text(line) for line in lines)
 
 
-def compare_command(catalog, args):
+def _knowledge(catalog, policy, observations):
+    """Only the current, isolated archive invocation can supply prechecked observations."""
+    if observations is None:
+        return load_knowledge(catalog, policy)
+    require(policy is None and observations[0].qualification == "archive-observation",
+            "an archive cannot replace a live policy check")
+    return observations
+
+
+def compare_command(catalog, args, *, observations=None):
     identifiers = args.identifiers
     attribute = getattr(args, "attribute", None)
     search = getattr(args, "find_topic", None)
@@ -4364,7 +4373,7 @@ def compare_command(catalog, args):
             "use topic search separately from --attribute, --detailed or --legal")
     session, provenance = None, None
     if args.policy is not None or (catalog.root / ARCHIVED_SNAPSHOT).exists():
-        snapshot, provenance = load_knowledge(catalog, args.policy)
+        snapshot, provenance = _knowledge(catalog, args.policy, observations)
         session = SelectionSession(snapshot)
 
     def compare(values):
@@ -5604,13 +5613,13 @@ def _format_profile_coverage(report):
     return "\n".join(lines)
 
 
-def choose_command(catalog, args):
+def choose_command(catalog, args, *, observations=None):
     from functools import cache
 
     # Keep validation lazy so invalid combinations fail before any policy work.
     @cache
     def knowledge():
-        return load_knowledge(catalog, args.policy)
+        return _knowledge(catalog, args.policy, observations)
 
     more = getattr(args, "also_answers", None)
     if getattr(args, "profile_coverage", False):
@@ -8074,7 +8083,7 @@ def _format_selection_review(review, *, attribute=None):
     return "\n".join(lines)
 
 
-def generate_command(catalog, args):
+def generate_command(catalog, args, *, observations=None):
     expected = getattr(args, "expect_sha256", None)
     if expected is not None:
         require(args.write, "--expect-sha256 requires --write")
@@ -8104,7 +8113,7 @@ def generate_command(catalog, args):
                 continue
             require(not same, f"choose a ZIP destination separate from the {option} input")
     requests = _batch_answers([args.answers, *more], "Generate draft") if more else ()
-    snapshot, provenance = load_knowledge(catalog, args.policy)
+    snapshot, provenance = _knowledge(catalog, args.policy, observations)
     selection = None
     if saved is not None:
         source = sys.stdin.buffer.read() if str(saved) == "-" else saved

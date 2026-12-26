@@ -1,6 +1,6 @@
 # Licensing workflows
 
-These examples use the License Tools command line. See [installation and data selection](../README.md) and the [command reference](CLI.md). Pass an explicit Index checkout before each command when using selected evidence.
+These examples use the License Tools command line. See [installation and data selection](CLI.md#installation-and-version-selection) and the [command reference](CLI.md). Pass an explicit Index checkout before each command when using selected evidence.
 
 ## Choose a license
 

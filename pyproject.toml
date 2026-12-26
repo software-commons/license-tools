@@ -21,4 +21,4 @@ package-dir = {"license_tools.manual" = "docs"}
 
 [tool.setuptools.package-data]
 license_tools = ["launchers/*"]
-"license_tools.manual" = ["*.md"]
+"license_tools.manual" = ["*.md", "revisions.json"]

@@ -275,11 +275,12 @@ def comparison(catalog, identifiers, *, allow_same=False):
     return {"status": "provisional", "records": records}
 
 
-def execute(catalog, args):
+def execute(catalog, args, *, observations=None):
     command = args.command
     if command in {"choose", "generate"}:
         from .licensing_cli import choose_command, generate_command
-        return (choose_command if command == "choose" else generate_command)(catalog, args)
+        run = choose_command if command == "choose" else generate_command
+        return run(catalog, args, observations=observations)
     if command in {"list", "search"}:
         rows = catalog.search(getattr(args, "query", ""), include_history=args.history, kind=args.kind)
         return [catalog.describe(row) for row in rows], "\n".join(
@@ -297,7 +298,7 @@ def execute(catalog, args):
     if command == "compare":
         if len(args.identifiers) == 2:
             from .licensing_cli import compare_command
-            return compare_command(catalog, args)
+            return compare_command(catalog, args, observations=observations)
         require(not (args.policy or args.detailed or args.legal or args.attribute is not None
                      or args.topics or args.find_topic is not None or args.also),
                 "comparison options require exactly two licenses")

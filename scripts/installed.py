@@ -55,6 +55,9 @@ def verify_portable(root, package, pin):
     with ZipFile(root / "first.zip") as archive:
         check(archive.getinfo("license-tools").external_attr >> 16 == 0o100755, "launcher mode")
         check("tools/license_tools/manual/CLI.md" in archive.namelist(), "missing offline guide")
+        references = Path(__file__).resolve().parents[1] / "docs/revisions.json"
+        check(archive.read("tools/license_tools/manual/revisions.json") == references.read_bytes(),
+              "portable dependency pins differ from source")
         archive.extractall(unpacked)
     # Disable installed packages for all portable processes.
     isolated = [sys.executable, "-I", "-S", "-B", unpacked / "tools/run_isolated.py"]
@@ -63,9 +66,17 @@ def verify_portable(root, package, pin):
     pair = json.loads(run(*isolated, "tools", "compare", "MIT", "Apache-2.0", "--json", cwd=root))
     check(pair["knowledge_qualification"] == "archive-observation" and len(pair["rows"]) == 33,
           "incomplete comparison or elevated offline evidence")
-    decision = json.loads(run(*isolated, "index", "choose", "--json", cwd=root))
-    check(decision["status"] == "unverified_archive" and decision["recommended"] is None,
-          "archive issued a recommendation")
+    for args in (command, [*isolated, "tools", "--dataset-sha256", pin]):
+        verified = json.loads(run(*args, "compare", "MIT", "Apache-2.0", "--json", cwd=root))
+        check(verified == pair, "pinned and portable comparison differ")
+    answers = root / "answers.json"
+    answers.write_text('[{"attribute_id":"use_software","state":"permit","strength":"mandatory"}]',
+                       encoding="ascii")
+    for args, expected in (((), "no_substantive_answers"), (("--answers", answers), "unverified_archive")):
+        decision = json.loads(run(*isolated, "index", "choose", *args, "--json", cwd=root))
+        check(decision["knowledge_qualification"] == "archive-observation", "unexpected evidence status")
+        check(decision["recommended"] is None, "archive issued a recommendation")
+        check(decision["status"] == expected, ("unexpected interview status", decision["status"], expected))
     target = root / "unsupported.zip"
     run(*isolated, "tools", "generate", "--write", "--output", target, "--json", cwd=root, expected=1)
     check(not target.exists(), "unsupported draft was written")

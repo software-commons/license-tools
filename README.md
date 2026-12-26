@@ -2,7 +2,7 @@
 
 Search a license catalog, compare editions, interview project contributors about their requirements, prepare a draft or install a verified copy of a license. The tools run locally in a terminal and expose the same workflows as Python classes.
 
-**Development build 1.0.0.dev1.** This repository contains the application. The [License Index](https://github.com/software-commons/license-index) owns the observations, text references, evidence, questions, terms and composition rules. [Commons Engine](https://github.com/software-commons/commons-engine) supplies the common interpreter. The [exact source revisions](revisions.json) identify the combination tested here. Each repository has its own release process.
+**Development build 1.0.0.dev1.** This repository contains the application. The [License Index](https://github.com/software-commons/license-index) owns the observations, text references, evidence, questions, terms and composition rules. [Commons Engine](https://github.com/software-commons/commons-engine) supplies the common interpreter. The [exact source revisions](docs/revisions.json) identify the combination tested here. Each repository has its own release process.
 
 ## Install
 
@@ -12,7 +12,7 @@ Use Python 3.11 or newer and Git. Start in a checkout of this application. Prepa
 git clone https://github.com/software-commons/commons-engine.git ../commons-engine
 git -C ../commons-engine checkout --detach a86b40ced8a6c064b47033a14bcfcbd16f16a35f
 git clone https://github.com/software-commons/license-index.git ../license-index
-git -C ../license-index checkout --detach 9c6f1ff009086c13384aaecaccf6d62de10acc75
+git -C ../license-index checkout --detach f5acb4bff1c16a9c61e234f16a6e516a08e881a5
 python -m venv .venv
 . .venv/bin/activate
 python -I -m pip install setuptools==80.9.0 wheel==0.45.1
@@ -32,13 +32,13 @@ On Windows activate with `.venv\Scripts\Activate.ps1` in PowerShell. An offline 
 | Data-only ZIP or directory | `license-tools --dataset KNOWLEDGE.zip COMMAND` | A complete package check and explicitly unverified offline observations. |
 | Portable installation | `./license-tools COMMAND` or `.\license-tools.cmd COMMAND` | Bundled engine, adapter, application and observations. The local commands verify the files they use. |
 
-Use `--dataset-sha256 SHA256` before the command to pin the canonical knowledge document. This checks the full package, including attachments, on each call. The document digest differs from the ZIP checksum. Use `validate` to check a portable installation, and separately verify the software before running it. A checksum cannot supply independent authority.
+Use `--dataset-sha256 SHA256` before the command to pin the canonical knowledge document. Supply the digest from an independent inventory. It differs from the ZIP checksum. The License Index adapter reconstructs the scoped observations from the attached claims and mappings for `--dataset`, `interpret` and pinned portable calls. Use `validate` to check a portable installation and verify the software separately before running it. A checksum cannot supply independent authority.
 
 The installed `license-index` alias preserves the original command syntax with an explicit data source. The portable distribution includes both launcher names. The source Index launcher is now for maintenance. Historical archives retain their original programs and are replayed with their original versions.
 
 ## Compare and inspect offline
 
-Build `knowledge.zip` with the [Index instructions](https://github.com/software-commons/license-index/blob/9c6f1ff009086c13384aaecaccf6d62de10acc75/README.md#build-and-check-the-dataset), or use a verified local copy. Use a new output path.
+Build `knowledge.zip` with the [Index instructions](https://github.com/software-commons/license-index/blob/f5acb4bff1c16a9c61e234f16a6e516a08e881a5/README.md#build-and-check-the-dataset), or use a verified local copy. Use a new output path.
 
 ```sh
 license-tools --dataset ../knowledge.zip interpret
@@ -65,7 +65,7 @@ Always check the applicable edition, specific work and actual conditions. `--leg
 
 ## Live selection and drafting
 
-For a full checkout, prepare the [pinned validation environment](https://github.com/software-commons/license-index/blob/9c6f1ff009086c13384aaecaccf6d62de10acc75/README.md#development). Use the policy checkout at `71bd4a3e651253ede1e4506e4db6781043ff4837`. Preserve Git history and the original source files. Use an absolute path if working outside the repositories.
+For a full checkout, prepare the [pinned validation environment](https://github.com/software-commons/license-index/blob/f5acb4bff1c16a9c61e234f16a6e516a08e881a5/README.md#development). Use the policy checkout at `71bd4a3e651253ede1e4506e4db6781043ff4837`. Preserve Git history and the original source files. Use an absolute path if working outside the repositories.
 
 ```sh
 license-tools --root ../license-index choose --policy ../policy --save-session answers.json

@@ -99,3 +99,28 @@ class KnowledgeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "executable package member"):
             doc["attachments"] = {"tools/code.py": sha256(poison).hexdigest()}
             package_bytes(doc, {"tools/code.py": poison})
+
+    def test_claiming_either_license_identity_requires_the_scoped_reader(self):
+        for key in ("dataset", "schema"):
+            with self.subTest(key=key):
+                doc = example()
+                if key == "dataset":
+                    doc["dataset"] = "license-index"
+                else:
+                    doc["schema"]["id"] = "software-commons/license-observations"
+                self.first.write_bytes(package_bytes(doc))
+                self.assertIsNone(Engine.open(self.first).identity["approval"])
+                error = self.invoke(self.first, "interpret", status=1)["error"]
+                self.assertIn("incompatible License Index observation schema", error)
+
+    def test_archived_observations_cannot_replace_a_live_check(self):
+        from types import SimpleNamespace
+        from license_tools.licensing_cli import _knowledge
+        from license_index.records import DataError
+
+        archive = (SimpleNamespace(qualification="archive-observation"), {})
+        self.assertIs(_knowledge(None, None, archive), archive)
+        with self.assertRaisesRegex(DataError, "archive cannot replace"):
+            _knowledge(None, Path("policy"), archive)
+        with self.assertRaisesRegex(DataError, "archive cannot replace"):
+            _knowledge(None, None, (SimpleNamespace(qualification="selected-sces"), {}))

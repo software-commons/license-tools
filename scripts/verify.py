@@ -60,7 +60,7 @@ def main():
     parser.add_argument("--index", type=Path, required=True)
     parser.add_argument("--engine", type=Path, required=True)
     args = parser.parse_args()
-    pins = json.loads((SUITE / "revisions.json").read_bytes())
+    pins = json.loads((SUITE / "docs/revisions.json").read_bytes())
     with TemporaryDirectory(prefix="license-tools-") as work:
         installation = Path(work).resolve() / "offline"
         assemble(args.index.resolve(), args.engine.resolve(), installation, pins)

@@ -36,7 +36,7 @@ The version of this application, the pinned code dependencies, the dataset ident
 
 ## Review checklist
 
-1. Check a clean checkout with the interpreter and Index commits in [revisions.json](../revisions.json). When changing either pin, update the source workflow and the installation examples in the same PR. Review migrations separately from changes to knowledge. Retain exact source and dependency revisions.
+1. Check a clean checkout with the interpreter and Index commits in [revisions.json](revisions.json). When changing either pin, update the source workflow and the installation examples in the same PR. Review migrations separately from changes to knowledge. Retain exact source and dependency revisions.
 2. Run [the integration suite](../scripts/verify.py) on Linux, Windows and macOS. Check platform skips. Exercise both installed launchers and a new portable installation outside the repository. Never import executable files from a dataset.
 3. Reproduce three wheels from the specified build versions, install with network access disabled and verify [the installed commands](../scripts/installed.py). Compare both portable archives, replay historical sessions and verify tamper and unsupported-input failures.
 4. Confirm the upstream evidence and policy pins, validity, independent acceptance and product limitations. An archived selection conveys no new authority. Review new supporting terminology and factual mappings in the Index first. Use [the organization rules](https://github.com/software-commons/.github/tree/352adb420c9ab828152de38b939b110aaab925ad/docs).
