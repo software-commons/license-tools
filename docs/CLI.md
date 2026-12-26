@@ -5,7 +5,7 @@
 For an extracted portable installation, use Python 3.11 or newer. From the directory containing the launchers, run `./license-tools --version` on Unix or `.\license-tools.cmd --version` in Windows PowerShell. Restore the Unix executable bits with `chmod +x license-tools license-index` if your ZIP reader discarded them. For a local wheel installation place all three verified wheels in one directory and run the following in a clean virtual environment.
 
 ```sh
-python -I -m pip install --no-index --find-links PATH_TO_WHEELS software-commons-license-tools==1.0.0.dev5
+python -I -m pip install --no-index --find-links PATH_TO_WHEELS software-commons-license-tools==1.0.0.dev6
 license-tools --dataset KNOWLEDGE.zip --dataset-sha256 DOCUMENT_SHA256 interpret
 ```
 
