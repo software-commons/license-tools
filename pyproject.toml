@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "software-commons-license-tools"
+version = "1.0.0.dev6"
+description = "Offline Software Commons licensing applications"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.11"
+dependencies = ["software-commons-engine==1.2.0", "software-commons-license-index==1.0.0.dev6"]
+
+[project.scripts]
+license-tools = "license_tools.index:tool_main"
+license-index = "license_tools.index:main"
+
+[tool.setuptools]
+packages = ["license_tools", "license_tools.manual"]
+package-dir = {"license_tools.manual" = "docs"}
+
+[tool.setuptools.package-data]
+license_tools = ["launchers/*"]
+"license_tools.manual" = ["*.md", "revisions.json"]
