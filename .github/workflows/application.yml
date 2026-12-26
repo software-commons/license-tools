@@ -32,6 +32,11 @@ jobs:
           path: engine
           persist-credentials: false
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        # Keep the original evidence paths under the longer license-tools workspace.
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: core.longpaths
+          GIT_CONFIG_VALUE_0: "true"
         with:
           repository: software-commons/license-index
           ref: f5acb4bff1c16a9c61e234f16a6e516a08e881a5

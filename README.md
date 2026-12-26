@@ -11,7 +11,7 @@ Use Python 3.11 or newer and Git. Start in a checkout of this application. Prepa
 ```sh
 git clone https://github.com/software-commons/commons-engine.git ../commons-engine
 git -C ../commons-engine checkout --detach a86b40ced8a6c064b47033a14bcfcbd16f16a35f
-git clone https://github.com/software-commons/license-index.git ../license-index
+git clone -c core.longpaths=true https://github.com/software-commons/license-index.git ../license-index
 git -C ../license-index checkout --detach f5acb4bff1c16a9c61e234f16a6e516a08e881a5
 python -m venv .venv
 . .venv/bin/activate
