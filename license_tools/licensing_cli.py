@@ -13,20 +13,22 @@ from pathlib import Path
 import re
 import sys
 
-from license_index.licensing_framework import (DEFAULT_DECISION_LABELS, _PREDICATE_STATES,
-                                  exact_json_number, _licensing_json, load_category_prompts)
-from license_index.records import DataError, encode, require, unique_fields
-from .selection_engine import SelectionSession
-from license_index.criteria import (
-    _context_comparisons, _edition_words, _focus_context, _matching_descriptions, _opposing_terms,
-    _question_direction, _requested_term,
+from license_index.licensing_framework import (
+    DEFAULT_DECISION_LABELS, PREDICATE_STATES, exact_json_number,
+    load_category_prompts, read_licensing_json as _licensing_json,
 )
-
-
+from license_index.records import DataError, encode, require, unique_fields
+from license_index.vocabulary import comparison_prompts, related_contexts
+from license_index.criteria import (
+    context_comparisons, edition_words, focus_context, matching_descriptions, opposing_terms,
+    question_direction, requested_term,
+)
 from license_index.knowledge import (
     ARCHIVED_SNAPSHOT,
     load_knowledge,
 )
+
+from .selection_engine import SelectionSession
 
 _DEFAULT_OPTION_LABELS = DEFAULT_DECISION_LABELS
 
@@ -481,7 +483,7 @@ def _conditional_subject(fact):
             state != "conditional" and not fact.get("conditions")):
         return ""
     predicate = (fact.get("projection") or {}).get("source_predicate")
-    if state not in _PREDICATE_STATES.get(predicate, ()):
+    if state not in PREDICATE_STATES.get(predicate, ()):
         return ""
     if risk := _risk_subject(fact):
         return "conditional " + risk
@@ -584,13 +586,13 @@ def _confirm_scoped_conflict(snapshot, attribute_id, state="permit", *, conditio
         overlap = {"state": state, "conditions": list(conditions)}
     elif state == "conditional":
         definition = next(item for item in snapshot.definitions if item.id == attribute_id)
-        state = _requested_term(state, _question_direction(definition))
+        state = requested_term(state, question_direction(definition))
         if not conditions or state is None:
             return None
         overlap = {"state": state, "conditions": list(conditions)}
     candidates = snapshot.candidates if remaining is None else (
         candidate for candidate in snapshot.candidates if candidate.id in remaining)
-    packages = _opposing_terms(candidates, attribute_id, state, context,
+    packages = opposing_terms(candidates, attribute_id, state, context,
                                conditional=overlap is not None)
     return _confirm_packages(packages, state, overlap, defer=defer)
 
@@ -1138,14 +1140,7 @@ def _leading_answer_lines(lead, answers):
     return lines
 
 
-_RANKING_LABELS = {"tier": "different levels of support for your answers",
-                   "mandatory_evidence_gap": "evidence for every mandatory requirement, subject to conditions",
-                   "preference_matches": "more supported preferences",
-                   "preference_conflicts": "fewer conflicts with preferences",
-                   "mandatory_matches": "more supported mandatory requirements",
-                   "mandatory_gap_count": "fewer mandatory requirements missing relevant evidence",
-                   "unknown_count": "fewer unknown or out-of-scope answers",
-                   "possible_conflicts": "fewer potential conflicts with mandatory requirements"}
+_RANKING_LABELS = comparison_prompts("ranking_labels")
 
 
 def _format_selection(result, *, detailed=False):
@@ -1503,60 +1498,10 @@ def _format_selection(result, *, detailed=False):
     return "\n".join(lines)
 
 
-_PRIORITY_TOPICS = {
-    "endorsement": "Check whose names you may use to promote a derived product.",
-    "linked_works": "Check how linking affects your application's distribution terms.",
-    "network_interaction": "Check what users of a hosted service can request.",
-    "larger_work": "Check the terms for distributing this software as part of a larger work.",
-    "secondary_licenses": "Check whether another license can apply when combining code.",
-    "license_combination": "Check how the terms apply when combining separately licensed components.",
-    "patent_grant": "Check the patent rights you need before distributing or relying on the software.",
-    "promotional_name_use": "Check whether you can use the authors' names to promote a derived product.",
-    "trademark_use": "Check which names and marks you can use in your product.",
-    "source_availability": "When you ship binaries, must you make source available to recipients?",
-    "source_disclosure": "When you ship binaries, must you make source available to recipients?",
-    "network_source_offer": "Check what you must offer users who interact with a hosted version.",
-    "reciprocity": "Check which terms you can use for your changes.",
-    "reciprocity_work": "Check which terms you can use for a combined work.",
-    "reciprocity_file": "Check which terms you can use for modified files.",
-    "notices": "Check the notices to include with your release.",
-    "preserve_copyright_notice": "Check which copyright notices must travel with a copy.",
-    "provide_license_text_with_copies": "Check what license text to include in your distribution.",
-    "mark_changes": "Check how your release must identify changes, if required.",
-    "modification": "Check the steps required before sharing your changes.",
-    "termination": "Check when you or your recipients could lose rights.",
-    "termination_for_breach": "Check what happens to your rights after a breach.",
-    "copyright_grant": "Check which rights cover copying, changing and sharing the work.",
-    "redistribute_binary": "Check what must accompany a compiled release.",
-    "trademark": "Review the names and marks you plan to use.",
-    "warranty": "Check what assurances recipients can rely on.",
-    "version_choice": "Check which versions the project's licensing notice allows.",
-}
+_PRIORITY_TOPICS = comparison_prompts("priority_topics")
 
 # Wording alone must not promote a topic into the short view.
-_COMPARISON_TOPICS = {
-    **_PRIORITY_TOPICS,
-    "use_software": "Can you run the software for your intended purpose?",
-    "commercial_use": "Can you use the software commercially?",
-    "commercial_revenue_threshold": "Does your revenue affect commercial use?",
-    "commercial_redistribution": "Can you distribute the software in a commercial product?",
-    "competing_product_use": "Can you use the software in a competing product?",
-    "provide_competing_product": "Can you offer a competing product?",
-    "modify_software": "Can you change the software?",
-    "share_modifications": "What must you do before sharing your changes?",
-    "redistribute_source": "What must accompany a source distribution?",
-    "provide_coverage_statement": "Must you identify who offers the license and which portions it covers?",
-    "pass_on_original_offer_notice": "Must you pass on the original notice identifying the parties and covered code?",
-    "give_attribution": "Must you credit the original authors when sharing the software?",
-    "carry_notice_attributions": "Which supplied attribution notices must you pass on?",
-    "hosted_service_use": "Can you run the software as a service for others?",
-    "ai_training": "Can you train AI models on the software or its contents?",
-    "warranty_disclaimer": "Does the license expressly disclaim warranties?",
-    "liability_limit": "Does the license limit the licensor's liability for losses?",
-    "reinstatement_after_cure": "Can you regain rights after fixing a violation?",
-    "governing_law": "Does the license specify which law governs disputes?",
-    "special_exception": "Does an exception change how a restriction applies?",
-}
+_COMPARISON_TOPICS = _PRIORITY_TOPICS | comparison_prompts("comparison_topics")
 
 
 def _contrast_priority(row):
@@ -1594,8 +1539,8 @@ def _contrast_priority(row):
 
 def _comparison_premise(fact, labels):
     return (fact["state"], fact.get("projection", {}).get("source_predicate"),
-            _edition_words(labels, fact["statement"]),
-            [_edition_words(labels, value) for value in fact["limitations"]])
+            edition_words(labels, fact["statement"]),
+            [edition_words(labels, value) for value in fact["limitations"]])
 
 
 def _extra_conditions(pair, row):
@@ -1610,7 +1555,7 @@ def _extra_conditions(pair, row):
             return None
         fact, labels = facts[0], pair[side]["identifiers"]
         premises.append(_comparison_premise(fact, labels))
-        conditions[side] = {_edition_words(labels, value): value for value in fact["conditions"]}
+        conditions[side] = {edition_words(labels, value): value for value in fact["conditions"]}
     # A longer list of conditions does not explain a change in the underlying finding.
     if premises[0] != premises[1]:
         return None
@@ -1731,95 +1676,17 @@ def _provisional_pair(catalog, identifiers):
             "rows": rows}
 
 
-_COMPARISON_LABELS = {
-    "edition_label_only": "matching recorded terms apart from the edition label",
-    "scope_difference": "scope differs",
-    "textual_treatment": "compare wording and scope — legal difference not established",
-    "unresolved": "effect unresolved",
-    "insufficient_evidence": "insufficient evidence",
-}
+_COMPARISON_LABELS = comparison_prompts("comparison_labels")
 
 
-_LATER_VERSION_QUESTIONS = {
-    "choose-gplv2-or-fsf-published-later-version": "Does the notice allow later versions?",
-    "stated-later-edition-election": "Does the notice allow later versions?",
-    "elect-agplv3-or-a-later-fsf-published-agpl-version": "Does the notice allow later versions?",
-    "stated-later-library-edition-election": "Does the library notice allow later versions?",
-}
-_VERSION_QUESTIONS = {
-    **_LATER_VERSION_QUESTIONS,
-    "proxy-version-acceptance": "Has a designated proxy publicly accepted a specific future version?",
-    "unnumbered-version-choice": "What if the notice gives no version number?",
-    "software-later-revision-election": "Can you choose a later revision?",
-    "version-election": "Which versions does the notice allow?",
-}
+_LATER_VERSION_QUESTIONS = comparison_prompts("later_version_questions")
+_VERSION_QUESTIONS = _LATER_VERSION_QUESTIONS | comparison_prompts("version_questions")
 
 
-_CONTEXT_QUESTIONS = {
-    "organizational-scope": "Which affiliates count when your organization exercises rights?",
-    "copyright-duration": "Does the copyright grant expressly address duration and revocability?",
-    "patent-litigation-termination": "Before filing a patent claim, which rights could you lose?",
-    "contribution-terms": "What terms apply when you submit a contribution?",
-    "voluntary-support": "Whose obligations do you take on when offering support or warranties?",
-    "noncompliance-reinstatement": "When can rights resume after you correct a violation?",
-    "source-contents": "Which files, scripts and libraries belong in the source package?",
-    "physical-object-code-source-option": "How can you supply source alongside a physical product?",
-    "written-source-offer": "Who can request source and how long must you honor a written offer?",
-    "forward-source-offer": "When can you pass along a source offer you received?",
-    "source-format": "How must recipients be able to open and copy the source?",
-    "installation-information": "When must you help recipients install a modified version?",
-    "acceptance-and-sublicensing": "Which actions signal acceptance and who licenses downstream recipients?",
-    "running-and-contractors": "Can you run the software privately or give a copy to a contractor?",
-    "whole-work-and-aggregation": "When do the terms cover the whole product or leave separate works outside?",
-    "incorporation-permission-request": "When does GPLv2 section 10 direct you to request permission?",
-    "copy-fees-and-recipients": "What can you charge for copies and what rights pass to recipients?",
-    "verbatim-copy-notices": "Which notices and license copies travel with unchanged source?",
-    "modified-interface-notices": "How must you mark changes and display notices in interactive software?",
-    "geographical-distribution-limit": "Who can limit distribution to particular countries and when?",
-    "patent-arrangement-scope": "Which patent agreements can affect distribution?",
-    "brand-rights": "When may you use a name or mark in a notice or product?",
-    "support-responsibility": "Who is responsible if you offer support or a warranty?",
-    "secondary-and-later-versions": "Can you distribute under another license or a later version?",
-    "legal-impediments": "What must you do if a legal order prevents compliance?",
-    "litigation-forum": "Where can a license dispute be heard and under which law?",
-    "license-document": "Can you change the license document itself and how is it interpreted?",
-    "reuse-and-sale": "What does the text say about selling copies or granting rights downstream?",
-    "promotional-names": "Can you use a name to promote a derived product?",
-    "supplementary-terms": "When can you add or remove terms or combine differently licensed material?",
-    "combined-work-terms": "Which terms can you choose for an application linked to a library?",
-    "library-relinking": "Can users replace the library or relink your application?",
-    "library-header-material": "What must accompany object code that uses library headers?",
-    "library-input-dependency": "What if a modified library needs data or functions from your application?",
-    "side-by-side-libraries": "What must you supply when shipping libraries side by side?",
-    "library-version-choice": "Which library license versions does the notice let you choose?",
-    "offer-modified-version-corresponding-source-to-interacting-remote-users":
-        "How should you offer source to remote users of a modified version?",
-    "knowing-patent-reliance": "What if you rely on a patent license to distribute the software?",
-    "selective-patent-extension": "Who else can benefit from a patent license granted to some recipients?",
-    "discriminatory-patent-arrangement": "Which patent arrangements can prevent distribution?",
-    "technological-measures": "What limits apply to enforcing technical protection measures?",
-    "derivative-boundary": "Which modifications fall within the definition of a derivative work?",
-    "notice-additions": "What can you add to a NOTICE file?",
-    "notice-content": "Which notices must you preserve or add when shipping copies?",
-    "patent-acts": "Which uses and patent claims does the express grant cover?",
-    "contributor-identity": "Who counts as a contributor?",
-    "default-warranty": "Which warranties are disclaimed and who bears the risk?",
-    "damages-coverage": "Whose liability for damages is limited and what exceptions apply?",
-}
+_CONTEXT_QUESTIONS = comparison_prompts("context_questions")
 
 # Display links only. These claims are not additional scored answers.
-_RELATED_CONTEXT = {
-    "network_source_offer": (
-        "network-interaction-without-copy-transfer-falls-outside-conveying-definition",
-        "offer-modified-version-corresponding-source-to-interacting-remote-users",
-    ),
-    "mark_changes": ("modified-source-date-notice",),
-    "provide_license_text_with_copies": ("notice-additions",),
-    "reciprocity_file": (
-        "distribute-covered-source-under-mpl-inform-recipients-and-preserve-source-rights",
-        "choose-larger-work-terms-while-complying-with-mpl-for-covered-software",
-    ),
-}
+_RELATED_CONTEXT = related_contexts()
 
 
 def _related_context_lines(pair, side, key, *, file_links=None):
@@ -1900,22 +1767,7 @@ def _patent_termination_lines(by_topic, side):
             if "patent" in limit.casefold() and "terminat" in limit.casefold()]
 
 
-_SILENCE_TOPICS = {
-    "patent_grant": "a grant of patent rights",
-    "mark_changes": "marking changed files",
-    "promotional_name_use": "using names in promotions",
-    "trademark_use": "use of trademarks",
-    "source_disclosure": "providing source code",
-    "network_source_offer": "offering source code to network users",
-    "reciprocity_work": "licensing the combined work under the same terms",
-    "reciprocity_file": "licensing modified files under the same terms",
-    "termination_for_breach": "termination for breach",
-    "commercial_revenue_threshold": "a commercial revenue threshold",
-    "provide_coverage_statement": "providing a coverage statement",
-    "reinstatement_after_cure": "reinstatement after correcting a breach",
-    "governing_law": "the choice of governing law",
-    "special_exception": "a special exception",
-}
+_SILENCE_TOPICS = comparison_prompts("silence_topics")
 
 
 def _overview_wording(key, state, statement):
@@ -1971,14 +1823,7 @@ def _distribution_followup(pair, row, summarize):
 
 
 _LEADING_ACTIVITIES = ("patent-litigation-termination", "notice-content", "patent-acts")
-_DISTRIBUTION_HEADINGS = {
-    "reuse-and-sale": "What may you do with a copy?",
-    "notice-content": "When shipping copies",
-    "derivative-boundary": "When linking or modifying",
-    "secondary-and-later-versions": "Choosing downstream terms",
-    "patent-acts": "Patent coverage",
-    "patent-litigation-termination": "Before filing a patent claim",
-}
+_DISTRIBUTION_HEADINGS = comparison_prompts("distribution_headings")
 
 
 def _activity_order(topics, classifications):
@@ -2158,7 +2003,7 @@ def _deadline_overview(pair, topics, classifications):
     if (_activity_order(topics, classifications)[0] != keys
             or any(len([t for t in pair[side]["context_terms"] if t["topic"] == key]) != 1
                    for side in ("left", "right") for key in keys)
-            or any(_matching_descriptions(pair, key) for key in keys)):
+            or any(matching_descriptions(pair, key) for key in keys)):
         return []
     return _activity_summary(pair, keys, {k: classifications[k] for k in keys},
                              compact_labels=True, navigation=False)
@@ -2174,16 +2019,16 @@ def _activity_summary(pair, topics, classifications, *, index_only=False, overvi
         expanded = ["notice-content", "patent-acts", "patent-litigation-termination"]
         boundary = "derivative-boundary"
         downstream = "secondary-and-later-versions"
-        if (include_boundaries and boundary in deferred and not _matching_descriptions(pair, boundary)
+        if (include_boundaries and boundary in deferred and not matching_descriptions(pair, boundary)
                 and all(sum(t["topic"] == boundary for t in pair[s]["context_terms"]) == 1
                         for s in ("left", "right"))):
             expanded.insert(1, boundary)
             deferred.remove(boundary)
-            if downstream in deferred and not _matching_descriptions(pair, downstream):
+            if downstream in deferred and not matching_descriptions(pair, downstream):
                 expanded.insert(2, downstream)
                 deferred.remove(downstream)
             elif (classifications.get(downstream) == "insufficient_evidence"
-                  and "reuse-and-sale" in deferred and not _matching_descriptions(pair, "reuse-and-sale")
+                  and "reuse-and-sale" in deferred and not matching_descriptions(pair, "reuse-and-sale")
                   and all(sum(t["topic"] == "reuse-and-sale" for t in pair[s]["context_terms"]) == 1
                           for s in ("left", "right"))):
                 # A one-sided secondary-license finding cannot answer whether
@@ -2199,7 +2044,7 @@ def _activity_summary(pair, topics, classifications, *, index_only=False, overvi
     reuse = _reuse_overview(pair, classifications)
     if reuse:
         paired = [k for k in _REUSE_TOPICS if k in expanded or k in deferred]
-        matching = [k for k in paired if _matching_descriptions(pair, k)]
+        matching = [k for k in paired if matching_descriptions(pair, k)]
         expanded = [k for k in paired if k not in matching]
         deferred = []
     if overview_words is not None:
@@ -2210,7 +2055,7 @@ def _activity_summary(pair, topics, classifications, *, index_only=False, overvi
         link_words = sum(len(line.split()) for line in followups)
         examples = []
         for key in order:
-            if _matching_descriptions(pair, key):
+            if matching_descriptions(pair, key):
                 continue
             example = _activity_summary(pair, [key], classifications)
             example[0] += f" [--attribute {key}]"
@@ -2255,7 +2100,7 @@ def _activity_summary(pair, topics, classifications, *, index_only=False, overvi
         counts = sorted(sum(t["topic"] == whole for t in pair[s]["context_terms"])
                         for s in ("left", "right"))
         if ((counts == [1, 1] and classifications.get(whole) == "textual_treatment"
-             and not _matching_descriptions(pair, whole))
+             and not matching_descriptions(pair, whole))
                 or (counts == [0, 1] and classifications.get(whole) == "insufficient_evidence")):
             expanded.insert(0, whole)
             if whole in deferred:
@@ -2667,7 +2512,7 @@ def _copyleft_decisions(pair, classes, rows):
 
     def contrasted(keys):
         return all(classes.get(k) == "textual_treatment" and all(k in terms[s] for s in sides)
-                   and not _matching_descriptions(pair, k) for k in keys)
+                   and not matching_descriptions(pair, k) for k in keys)
 
     def label(side):
         return pair[side].get("compared_as") or pair[side]["name"]
@@ -3061,11 +2906,11 @@ def _permission_scope_note(row):
 def _matching_risk_terms(pair, key):
     """Match recorded descriptions, without transferring a duty between editions."""
     topic = {"warranty_disclaimer": "default-warranty", "liability_limit": "damages-coverage"}[key]
-    if not _matching_descriptions(pair, topic):
+    if not matching_descriptions(pair, topic):
         return []
     lines = []
     for item in (topic, "notice-content"):
-        if not _matching_descriptions(pair, item):
+        if not matching_descriptions(pair, item):
             continue
         terms = [next(t for t in pair[s]["context_terms"] if t["topic"] == item) for s in ("left", "right")]
         if any(not t.get("claim") or not t.get("scope", {}).get("edition")
@@ -3172,7 +3017,7 @@ def _distribution_decisions(pair, classes, rows):
     for key in ordered:
         present = [s for s in sides if key in terms[s]]
         if (len(present) == 2 and classes.get(key) == "textual_treatment"
-                and not _matching_descriptions(pair, key)):
+                and not matching_descriptions(pair, key)):
             selected.append(key)
         elif (len(present) == 1 and key in {downstream, "notice-additions"}
               and classes.get(key) == "insufficient_evidence"):
@@ -3517,7 +3362,7 @@ def _comparison_body(pair, *, detailed=False, index_qualifications=False):
             and all(classifications.get(k) == "textual_treatment" for k in _LEADING_ACTIVITIES)
             and all(len([t for t in pair[side]["context_terms"] if t["topic"] == k]) == 1
                     for side in ("left", "right") for k in _LEADING_ACTIVITIES)
-            and not any(_matching_descriptions(pair, k) for k in _LEADING_ACTIVITIES)):
+            and not any(matching_descriptions(pair, k) for k in _LEADING_ACTIVITIES)):
         # Budget the evidence before adding short navigation hints. A hint
         # must never displace a complete paired explanation.
         complete = _activity_summary(pair, topics, classifications, compact_labels=True, navigation=False)
@@ -3633,7 +3478,7 @@ def _comparison_body(pair, *, detailed=False, index_qualifications=False):
             # decision. Budget both together so shared caveats appear once.
             if ("library-relinking" in topics
                     and classifications.get("library-relinking") == "textual_treatment"
-                    and not _matching_descriptions(pair, "library-relinking")):
+                    and not matching_descriptions(pair, "library-relinking")):
                 related = [*linking, "library-relinking"]
                 joint = _activity_summary(pair, related, {k: classifications[k] for k in related},
                                           compact_labels=True, navigation=False)
@@ -3806,10 +3651,10 @@ def _comparison_body(pair, *, detailed=False, index_qualifications=False):
                         if (row.get("comparison") == "different_conditions"
                                 and len(row["left"]["facts"]) == len(row["right"]["facts"]) == 1):
                             other = "right" if side == "left" else "left"
-                            common = {_edition_words(pair[other]["identifiers"], term)
+                            common = {edition_words(pair[other]["identifiers"], term)
                                       for term in row[other]["facts"][0]["conditions"]}
                             terms = tuple(term for term in terms
-                                          if _edition_words(pair[side]["identifiers"], term) not in common)
+                                          if edition_words(pair[side]["identifiers"], term) not in common)
                         if terms and sum(map(len, terms)) <= (900 if key == "patent_grant" else 440):
                             if (side, terms) in shown_terms and key != "patent_grant":
                                 lines.append(f"    Same recorded conditions as for {shown_terms[side, terms]}.")
@@ -3886,7 +3731,7 @@ def _comparison_body(pair, *, detailed=False, index_qualifications=False):
     if (file_links and not deadlines and not patent_overview and activity_count
             and pair["knowledge_qualification"] == "selected-sces"
             and not any("requirement" in row for row in rows)
-            and all(classifications.get(k) == "textual_treatment" and not _matching_descriptions(pair, k)
+            and all(classifications.get(k) == "textual_treatment" and not matching_descriptions(pair, k)
                     for k in (trigger, cure))
             and all(sum(t["topic"] == k for t in pair[side]["context_terms"]) == 1
                     for side in ("left", "right") for k in (trigger, cure))
@@ -3895,7 +3740,7 @@ def _comparison_body(pair, *, detailed=False, index_qualifications=False):
         boundary = "derivative-boundary"
         choices = [[trigger, cure], [trigger]]
         if (classifications.get(boundary) == "textual_treatment"
-                and not _matching_descriptions(pair, boundary)
+                and not matching_descriptions(pair, boundary)
                 and all(sum(t["topic"] == boundary for t in pair[side]["context_terms"]) == 1
                         for side in ("left", "right"))):
             choices.insert(0, [boundary, trigger])
@@ -6860,14 +6705,14 @@ def _focus_generation_profile(report, attribute, snapshot=None):
     if not (rows or extra or other or observations) and any(
             term["topic"] == attribute for key in ("context_terms", "version_elections")
             for term in report.get(key, ())):
-        draft, edition, field = _focus_context({}, report, attribute)
+        draft, edition, field = focus_context({}, report, attribute)
         _focus_references(edition, edition[field])
         edition.pop("version_comparisons", None)
         return {**edition, "decisions": [], "additional_permissions": [], "draft_confirmations": [],
                 "other_edition_terms": [],
                 "other_edition_observations": [], "total_decisions": len(report["decisions"]),
                 "focused_context": attribute, "draft_topic_status": "unassessed",
-                "context_comparisons": _context_comparisons(draft, edition, field=field)}
+                "context_comparisons": context_comparisons(draft, edition, field=field)}
     require(len(rows) + len(extra) + len(other) + len(observations) == 1,
             f"no explicit active draft decision, rendered permission or other edition finding for {attribute}")
     focused = {k: v for k, v in report.items() if k not in (

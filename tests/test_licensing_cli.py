@@ -819,12 +819,12 @@ class LicensingCliTests(unittest.TestCase):
         self.assertIn("unique recommendation is unavailable", _format_selection(result))
 
     def test_offline_fact_schema_matches_reviewed_projection_vocabulary(self):
-        from license_index.licensing_framework import ATTRIBUTE_STATES, _PREDICATE_STATES
+        from license_index.licensing_framework import ATTRIBUTE_STATES, PREDICATE_STATES
         schema = json.loads((ROOT / "schemas/domain/licensing-snapshot-v1.schema.json").read_bytes())
         fields = schema["$defs"]["fact"]["properties"]
         self.assertCountEqual(fields["state"]["enum"], ATTRIBUTE_STATES)
         projection = fields["projection"]["properties"]
-        self.assertCountEqual(projection["source_predicate"]["enum"], _PREDICATE_STATES.keys())
+        self.assertCountEqual(projection["source_predicate"]["enum"], PREDICATE_STATES.keys())
 
     def test_snapshot_contract_requires_selected_claim_and_reviewed_mapping(self):
         try:

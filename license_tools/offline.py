@@ -17,7 +17,7 @@ from license_index.records import VERSION, require
 
 HERE = Path(__file__).resolve().parent
 LAUNCH = HERE / "launchers"
-ENGINE_FILES = ("__init__", "__main__", "algorithms", "definitions", "expressions", "package", "runtime")
+ENGINE_FILES = ("__init__", "__main__", "adaptive", "algorithms", "definitions", "expressions", "package", "runtime")
 APPLICATION_FILES = ("__init__", "__main__", "generation_engine", "index", "li_install",
                      "licensing_cli", "offline", "selection_engine")
 LAUNCHERS = ("license-index", "license-index.cmd", "run_isolated.py", "NOTICE")

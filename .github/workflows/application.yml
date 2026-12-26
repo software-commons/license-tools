@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           repository: software-commons/commons-engine
-          ref: a86b40ced8a6c064b47033a14bcfcbd16f16a35f
+          ref: 952e8911911aaa45cebe2c49ef5007d22978e91f
           path: engine
           persist-credentials: false
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -39,7 +39,7 @@ jobs:
           GIT_CONFIG_VALUE_0: "true"
         with:
           repository: software-commons/license-index
-          ref: f5acb4bff1c16a9c61e234f16a6e516a08e881a5
+          ref: 9f331e5629bdffa4be4f7223248853854290711b
           path: index
           fetch-depth: 0
           persist-credentials: false
@@ -58,7 +58,7 @@ jobs:
         run: |
           python -I -m pip wheel --no-index --no-build-isolation --no-deps ./engine ./index ./suite -w first
           python -I -m pip wheel --no-index --no-build-isolation --no-deps ./engine ./index ./suite -w second
-          python -I -m pip install --no-index --find-links first software-commons-license-tools==1.0.0.dev1
+          python -I -m pip install --no-index --find-links first software-commons-license-tools==1.0.0.dev2
           license-data --version
           license-index --version
           license-tools --version
@@ -71,4 +71,4 @@ jobs:
         run: |
           python -I -B index/tools/run_isolated.py index knowledge knowledge.zip --policy policy
           python -I -B suite/scripts/installed.py --index index --wheels first second \
-            --dataset knowledge.zip --sha256 17b2e30ce586cb77938480e92da94c3d171f655a7857a352192bbdc9b3899aed
+            --dataset knowledge.zip --sha256 b33108f39d43c90cad2084743d4dd64c80174dcff7584647ca6d16705350de2e

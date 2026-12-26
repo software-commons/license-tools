@@ -97,14 +97,14 @@ def main():
         parser.error("supply both dataset and canonical digest")
     first, second = map(inventory, args.wheels)
     check(first == second and len(first) == 3, "three reproducible wheels required")
-    for component, edition in (("engine", "1.1.1"), ("license-index", "1.0.0.dev1"),
-                               ("license-tools", "1.0.0.dev1")):
+    for component, edition in (("engine", "1.2.0"), ("license-index", "1.0.0.dev2"),
+                               ("license-tools", "1.0.0.dev2")):
         check(version("software-commons-" + component) == edition, f"wrong installed edition of {component}")
     with TemporaryDirectory(prefix="licensed-") as temp:
         root = Path(temp).resolve()
         (root / "license_tools.py").write_text("raise RuntimeError('shadow import')\n", encoding="ascii")
         command = [sys.executable, "-I", "-B", "-m", "license_tools"]
-        check(run(*command, "--version", cwd=root).strip() == b"license-tools 1.0.0.dev1", "version")
+        check(run(*command, "--version", cwd=root).strip() == b"license-tools 1.0.0.dev2", "version")
         result = run(*command, "--root", args.index.resolve(), "show", "MIT", "--json", cwd=root)
         check(json.loads(result)["record"]["origin"]["identifier"] == "MIT", "lookup")
         report = {"wheels": first, "installation": "verified"}

@@ -14,6 +14,7 @@ from .li_install import (
     LGPL_V3_IDS, LGPL_V3_SUPPLEMENT, InstallError, parse_expression, render, verify_gplv3_companion, write_license,
 )
 from license_index.clause_library import ClauseError
+from license_index.terms import comparison
 from .generation_engine import GenerationError
 from license_index.records import DataError, ROOT, VERSION, encode, is_installation_target, require
 from license_index import index as maintainer
@@ -21,7 +22,7 @@ from license_index import index as maintainer
 
 def parser(prog="license-index"):
     cli = argparse.ArgumentParser(prog=prog, description=__doc__)
-    version = "1.0.0.dev1" if prog == "license-tools" else VERSION
+    version = "1.0.0.dev2" if prog == "license-tools" else VERSION
     cli.add_argument("--version", action="version", version=f"%(prog)s {version}")
     cli.add_argument("--json", action="store_true", help="return structured JSON")
     location = cli.add_mutually_exclusive_group()
@@ -252,27 +253,6 @@ def text_or_add(catalog, args):
         result["preserved_output"] = str(preserved)
         message += f"\nPrevious output preserved at {preserved}"
     return result, message
-
-
-def comparison(catalog, identifiers, *, allow_same=False):
-    rows = [catalog.resolve(identifier) for identifier in identifiers]
-    require(len(rows) >= 2 and (allow_same or len({row["id"] for row in rows}) == len(rows)),
-            "compare requires at least two distinct catalog entries")
-    dimensions = {"copyright_grant", "patent_grant", "trademark", "notices", "modification",
-                  "source_availability", "reciprocity", "warranty", "termination", "exceptions"}
-    profile_dimensions = []
-    for row in rows:
-        profile = catalog.profile(row)
-        recorded = {} if profile is None else profile["dimensions"]
-        dimensions.update(recorded)
-        profile_dimensions.append(recorded)
-    unknown = {"state": "unresolved", "text": "No assessment recorded for this dimension.", "sources": []}
-    records = [
-        {"identifier": row["origin"]["identifier"],
-         "dimensions": {key: recorded.get(key, unknown) for key in sorted(dimensions)}}
-        for row, recorded in zip(rows, profile_dimensions)
-    ]
-    return {"status": "provisional", "records": records}
 
 
 def execute(catalog, args, *, observations=None):
