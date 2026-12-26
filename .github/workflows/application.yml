@@ -39,7 +39,7 @@ jobs:
           GIT_CONFIG_VALUE_0: "true"
         with:
           repository: software-commons/license-index
-          ref: 5036c3cefaf6dc5260f50842e5f44d31f8cf7b7c
+          ref: 083b9d2b0e9fe5f95845d3a3fb6eb992658f64b1
           path: index
           fetch-depth: 0
           persist-credentials: false
@@ -58,7 +58,7 @@ jobs:
         run: |
           python -I -m pip wheel --no-index --no-build-isolation --no-deps ./engine ./index ./suite -w first
           python -I -m pip wheel --no-index --no-build-isolation --no-deps ./engine ./index ./suite -w second
-          python -I -m pip install --no-index --find-links first software-commons-license-tools==1.0.0.dev4
+          python -I -m pip install --no-index --find-links first software-commons-license-tools==1.0.0.dev5
           license-data --version
           license-index --version
           license-tools --version

@@ -677,6 +677,35 @@ class CompareTests(TestCase):
                 ("future", "not_addressed", raw.replace("patent_grant", "future"))):
             self.assertEqual(_overview_wording(key, state, statement), statement)
 
+    def test_version_overview_handles_an_edition_without_any_activity_terms(self):
+        from license_tools.selection_engine import _context_comparisons
+        keys = ("redistribute_binary", "reciprocity_work")
+        definitions = tuple(AttributeDefinition(k, "example", "When?", 1, ("permit", "no_preference"))
+                            for k in keys)
+        session = SelectionSession(KnowledgeSnapshot.from_fixture(definitions, [
+            {"id": name, "name": name, "facts": dict.fromkeys(keys, "permit")} for name in ("A", "B")]))
+        term = dict(predicate="term", claim=dict(id="test", revision=1), modality="may",
+                    statement="Synthetic option", conditions=[], limitations=[], sources=[])
+        for first, second in (("A", "B"), ("B", "A")):
+            pair = session.compare_profiles(first, second)
+            pair["knowledge_qualification"] = "selected-sces"
+            populated = pair["left" if first == "A" else "right"]
+            missing = pair["right" if first == "A" else "left"]
+            populated["version_elections"] = [dict(term, topic="example-version")]
+            pair["version_comparisons"] = _context_comparisons(
+                pair["left"], pair["right"], field="version_elections")
+            for with_activity in (False, True):
+                if with_activity:
+                    populated["context_terms"] = [dict(term, topic="notice-content")]
+                    pair["context_comparisons"] = _context_comparisons(
+                        pair["left"], pair["right"], field="context_terms")
+                self.assertNotIn("context_terms", missing)
+                original = encode(pair)
+                overview = _pair_summary(pair)
+                self.assertIn("Only one edition has version findings", overview)
+                self.assertIn("1 version choice", _pair_summary(pair, detailed=True))
+                self.assertEqual(encode(pair), original)
+
     def test_overview_counts_activity_and_version_gaps_separately_from_attributes(self):
         from license_tools.selection_engine import _context_comparisons
         definition = AttributeDefinition("use", "example", "Use?", 1, ("permit", "no_preference"))

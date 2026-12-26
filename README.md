@@ -2,7 +2,7 @@
 
 Search a license catalog, compare editions, interview project contributors about their requirements, prepare a draft or install a verified copy of a license. The tools run locally in a terminal and expose the same workflows as Python classes.
 
-**Development build 1.0.0.dev4.** This repository contains the application. The [License Index](https://github.com/software-commons/license-index) owns the observations, text references, evidence, questions, terms and composition rules. [Commons Engine](https://github.com/software-commons/commons-engine) supplies the common interpreter. The [exact source revisions](docs/revisions.json) identify the combination tested here. Each repository has its own release process.
+**Development build 1.0.0.dev5.** This repository contains the application. The [License Index](https://github.com/software-commons/license-index) owns the observations, text references, evidence, questions, terms and composition rules. [Commons Engine](https://github.com/software-commons/commons-engine) supplies the common interpreter. The [exact source revisions](docs/revisions.json) identify the combination tested here. Each repository has its own release process.
 
 ## Install
 
@@ -12,12 +12,12 @@ Use Python 3.11 or newer and Git. Start in a checkout of this application. Prepa
 git clone https://github.com/software-commons/commons-engine.git ../commons-engine
 git -C ../commons-engine checkout --detach 952e8911911aaa45cebe2c49ef5007d22978e91f
 git clone -c core.longpaths=true https://github.com/software-commons/license-index.git ../license-index
-git -C ../license-index checkout --detach 5036c3cefaf6dc5260f50842e5f44d31f8cf7b7c
+git -C ../license-index checkout --detach 083b9d2b0e9fe5f95845d3a3fb6eb992658f64b1
 python -m venv .venv
 . .venv/bin/activate
 python -I -m pip install setuptools==80.9.0 wheel==0.45.1
 python -I -m pip wheel --no-index --no-build-isolation --no-deps ../commons-engine ../license-index . -w ../wheels
-python -I -m pip install --no-index --find-links ../wheels software-commons-license-tools==1.0.0.dev4
+python -I -m pip install --no-index --find-links ../wheels software-commons-license-tools==1.0.0.dev5
 license-tools --version
 license-tools --root ../license-index show MIT --json
 ```
@@ -38,13 +38,15 @@ The installed `license-index` alias preserves the original command syntax with a
 
 ## Replaying a development edition
 
-The dev4 wheels select Commons Engine 1.2.0 and the Index adapter with policy 1.2.0. The expected canonical knowledge digest is `27daf344ab7c9ef9988e2a069d9fc71da3e47635a9c8c67bc188c5254e6c6c39`. This pin identifies one development build. Independent approval, selected scope and freshness still govern what can be concluded. For an earlier session keep the matching application, domain adapter, interpreter, data and answers together. The [earlier dev1 combination](https://github.com/software-commons/license-tools/tree/c16760a53c9de196eaa6228f7d03fca99fd2a041) carries its own dependency pins.
+Dev5 can display a version choice even when an edition has no corresponding activity findings. A missing finding leaves that point open. The [dev4 snapshot](https://github.com/software-commons/license-tools/tree/6069ecad76216fb40862e3809494d97e025893b9) retains the previous behavior.
+
+The dev5 wheels select Commons Engine 1.2.0 and the Index adapter with policy 1.2.0. The expected canonical knowledge digest is `27daf344ab7c9ef9988e2a069d9fc71da3e47635a9c8c67bc188c5254e6c6c39`. This pin identifies one development build. Independent approval, selected scope and freshness still govern what can be concluded. For an earlier session keep the matching application, domain adapter, interpreter, data and answers together. The [earlier dev1 combination](https://github.com/software-commons/license-tools/tree/c16760a53c9de196eaa6228f7d03fca99fd2a041) carries its own dependency pins.
 
 The application collects user choices and writes files. The Index performs scoped assessment, draft comparison, expression parsing and notice rendering. Commons Engine determines reachable follow-up questions and resolves filter gaps. The application imports the public names of the two dependencies. Its session subclasses use protected adapter methods at the exact tested revision. Run `scripts/verify.py` after changing any pin. The packaged installation tests also exercise rejection of altered data.
 
 ## Compare and inspect offline
 
-Build `knowledge.zip` with the [Index instructions](https://github.com/software-commons/license-index/blob/5036c3cefaf6dc5260f50842e5f44d31f8cf7b7c/README.md#build-and-check-the-dataset), or use a verified local copy. Use a new output path.
+Build `knowledge.zip` with the [Index instructions](https://github.com/software-commons/license-index/blob/083b9d2b0e9fe5f95845d3a3fb6eb992658f64b1/README.md#build-and-check-the-dataset), or use a verified local copy. Use a new output path.
 
 ```sh
 license-tools --dataset ../knowledge.zip interpret
@@ -72,7 +74,7 @@ Always check the applicable edition, specific work and actual conditions. `--leg
 
 ## Live selection and drafting
 
-For a full checkout, prepare the [pinned validation environment](https://github.com/software-commons/license-index/blob/5036c3cefaf6dc5260f50842e5f44d31f8cf7b7c/README.md#development). Use the policy checkout at `71bd4a3e651253ede1e4506e4db6781043ff4837`. Preserve Git history and the original source files. Use an absolute path if working outside the repositories.
+For a full checkout, prepare the [pinned validation environment](https://github.com/software-commons/license-index/blob/083b9d2b0e9fe5f95845d3a3fb6eb992658f64b1/README.md#development). Use the policy checkout at `71bd4a3e651253ede1e4506e4db6781043ff4837`. Preserve Git history and the original source files. Use an absolute path if working outside the repositories.
 
 ```sh
 license-tools --root ../license-index choose --policy ../policy --save-session answers.json

@@ -22,7 +22,7 @@ from license_index import index as maintainer
 
 def parser(prog="license-index"):
     cli = argparse.ArgumentParser(prog=prog, description=__doc__)
-    version = "1.0.0.dev4" if prog == "license-tools" else VERSION
+    version = "1.0.0.dev5" if prog == "license-tools" else VERSION
     cli.add_argument("--version", action="version", version=f"%(prog)s {version}")
     cli.add_argument("--json", action="store_true", help="return structured JSON")
     location = cli.add_mutually_exclusive_group()

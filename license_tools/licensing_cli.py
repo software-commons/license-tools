@@ -2455,6 +2455,17 @@ def _pair_summary(pair, *, detailed=False):
     return "\n".join([*lines, "", body])
 
 
+def _activity_terms_by_side(pair):
+    """An edition can have version choices without any activity findings."""
+    terms = {}
+    for side in ("left", "right"):
+        findings = pair[side].get("context_terms", ())
+        terms[side] = {t["topic"]: t for t in findings}
+        if len(terms[side]) != len(findings):
+            return None
+    return terms
+
+
 def _copyleft_decisions(pair, classes, rows):
     """Show the distribution baseline alongside special hosting or library routes."""
     sides = ("left", "right")
@@ -2466,8 +2477,8 @@ def _copyleft_decisions(pair, classes, rows):
                    and not (key == "source_disclosure" and row["classification"] == "textual_treatment")
                    for key, row in rows.items())):
         return []
-    terms = {s: {t["topic"]: t for t in pair[s]["context_terms"]} for s in sides}
-    if any(len(terms[s]) != len(pair[s]["context_terms"]) for s in sides):
+    terms = _activity_terms_by_side(pair)
+    if terms is None:
         return []
     library = ("combined-work-terms", "library-relinking", "library-header-material",
                "library-input-dependency", "side-by-side-libraries")
@@ -2744,8 +2755,8 @@ def _distribution_decisions(pair, classes, rows):
             or _reuse_overview(pair, classes)):
         return []
     sides = ("left", "right")
-    terms = {s: {t["topic"]: t for t in pair[s]["context_terms"]} for s in sides}
-    if any(len(terms[s]) != len(pair[s]["context_terms"]) for s in sides):
+    terms = _activity_terms_by_side(pair)
+    if terms is None:
         return []
     downstream = "secondary-and-later-versions"
     ordered = ("reuse-and-sale", "notice-content", "notice-additions", "derivative-boundary", downstream, "copyright-duration",
