@@ -13,6 +13,13 @@ from pathlib import Path
 import re
 import sys
 
+from license_index import guidance
+from license_index.guidance import (
+    automatic_termination as _automatic_termination, binary_source_absence as _binary_source_absence,
+    common_grant_reading as _common_grant_reading, marking_boundary as _marking_boundary,
+    permission_scope_note as _permission_scope_note, private_draft_notes as _private_mit_notes,
+    recorded_state as _recorded_state, risk_subject as _risk_subject,
+)
 from license_index.licensing_framework import (
     DEFAULT_DECISION_LABELS, PREDICATE_STATES, exact_json_number,
     load_category_prompts, read_licensing_json as _licensing_json,
@@ -447,35 +454,6 @@ def _present_question(question, count, qualification, *, visible=None):
             _print_line(f"     {command}  " + json.dumps(scope, sort_keys=True))
 
 
-def _risk_subject(fact):
-    """A selected risk provision is not itself an instruction to the recipient."""
-    if fact.get("qualification") != "selected-sces" or fact.get("state") not in {"require", "conditional"}:
-        return ""
-    key = (fact.get("scope") or {}).get("licensing-attribute")
-    predicate = (fact.get("projection") or {}).get("source_predicate")
-    if key == "warranty_disclaimer" and predicate in {"condition", "warranty-disclaimer"}:
-        return "warranty disclaimer"
-    if key == "liability_limit" and predicate in {"condition", "liability-limitation"}:
-        return "limit on liability"
-    return ""
-
-
-def _automatic_termination(fact):
-    claim = fact.get("claim") or {}
-    scope = fact.get("scope") or {}
-    return (fact.get("qualification") == "selected-sces" and fact.get("state") == "require"
-            and scope.get("licensing-attribute") == "termination_for_breach"
-            and scope.get("edition") == "mozilla-public-license-2.0"
-            and claim.get("id") == "mpl2-complete-20261216-termination-for-breach-source-term"
-            and claim.get("revision") == 1 and (fact.get("projection") or {}).get("source_predicate") == "condition")
-
-
-def _recorded_state(fact):
-    if _automatic_termination(fact):
-        return "automatic consequence of noncompliance"
-    return "risk provision in the text" if _risk_subject(fact) else fact["state"]
-
-
 def _conditional_subject(fact):
     """Describe the reviewed predicate without deciding whether its conditions hold."""
     state = fact.get("state")
@@ -551,18 +529,7 @@ def _append_evaluated_evidence(lines, evidence, label):
         lines.append(prefix + condition)
     for limitation in limits:
         if limitation not in shared:
-            if (limitation == "The claim is confined to the exact 2-Clause or 3-Clause OSI publication record "
-                    "and the named distribution form." and evidence.get("qualification") == "selected-sces"):
-                scope = evidence.get("scope") or {}
-                edition = {"bsd-2-clause-documentary-notice": "BSD-2-Clause",
-                           "bsd-3-clause-documentary-notice": "BSD-3-Clause"}.get(scope.get("edition"))
-                form = {"redistribute_source": "source", "redistribute_binary": "binary"}.get(
-                    scope.get("licensing-attribute"))
-                if (edition and form and scope.get("authority") == "open-source-initiative"
-                        and claim.get("id") == f"{edition.lower()}-osi-{form}-redistribution-term-20261215"
-                        and claim.get("revision") == 2):
-                    limitation = f"This finding covers only the OSI {edition} record and {form} redistribution."
-            lines.append("  Limit: " + _display_limit(limitation))
+            lines.append("  Limit: " + _display_limit(guidance.notice_limit(evidence, limitation)))
 
 
 def _review_opposing_terms(snapshot, key, state, strength, conditions, context, *, remaining=None, defer=None):
@@ -2519,27 +2486,12 @@ def _copyleft_decisions(pair, classes, rows):
 
     shown = set()
 
-    def version_check(key, guidance, *, suffix2="", suffix3=""):
-        if not contrasted((key,)):
-            return
-        # Only these revisions support the version-specific reading below.
-        items = {terms[s][key].get("scope", {}).get("edition"): terms[s][key] for s in sides}
-        refs = []
-        for version, suffix in ((2, suffix2), (3, suffix3)):
-            item = items.get(f"gnu-gpl-{version}.0", {})
-            ref = item.get("claim", {})
-            activity = ("convey-with-technological-measures"
-                        if key == "technological-measures" and version == 3 else key)
-            if key == "damages-coverage":
-                activity = "allocate-damages"
-            elif key == "geographical-distribution-limit" and version == 2:
-                activity = "limit-distribution-geographically"
-            if (ref.get("id") != f"gnu-gpl{version}-context-{key}{suffix}" or ref.get("revision") != 1
-                    or item["scope"].get("activity") != activity or not item.get("sources")):
-                return
-            refs.append(ref["id"] + "@1")
-        lines.append(f"{guidance} [{', '.join(refs)}] [--attribute {key}]")
-        shown.add(key)
+    def version_check(key):
+        if contrasted((key,)):
+            note = guidance.version_contrast(key, (terms[s][key] for s in sides))
+            if note:
+                lines.append(f"{note} [--attribute {key}]")
+                shown.add(key)
 
     def show(side, item, *, follow=None):
         ref = item["claim"]
@@ -2565,63 +2517,24 @@ def _copyleft_decisions(pair, classes, rows):
         if source and source["classification"] != "equivalent_findings":
             for side in sides:
                 for fact in source[side]["facts"]:
-                    ref = fact.get("claim", {})
-                    if (ref.get("id") == "prj-src-lgpl-3-0-complete-20261217-source-disclosure-source-term"
-                            and ref.get("revision") == 1 and fact.get("scope", {}).get("edition") == "gnu-lgpl-3.0"
-                            and fact.get("sources") and any("§4e" in c for c in fact.get("conditions", ()))):
-                        library_checks.append("Installing a modified Combined Work? LGPLv3 §4(e) requires only the "
-                                     "information otherwise required by GPLv3 §6 and needed to install and run "
-                                     "the recombined or relinked work. Supply it with §4(d)(0) materials or "
-                                     "by §6 methods for §4(d)(1). Check the User Product trigger and whether "
-                                     "anyone retains installation ability. "
-                                     f"[{ref['id']}@1] [--attribute source_disclosure]")
+                    if note := guidance.library_finding("source_disclosure", fact):
+                        library_checks.append(f"{note} [--attribute source_disclosure]")
         exception = rows.get("special_exception")
         if exception and exception["classification"] != "equivalent_findings":
             lines.append("Check exceptions before applying the general rules. "
                          "These findings depend on the precise notice and licensor authority.")
             for side in sides:
                 for fact in exception[side]["facts"]:
-                    if (fact.get("scope", {}).get("edition") == "gnu-lgpl-3.0"
-                            and fact.get("claim", {}).get("id") ==
-                            "prj-src-lgpl-3-0-complete-20261217-special-exception-source-term"
-                            and fact["claim"].get("revision") == 1 and fact.get("sources")
-                            and any("GPL3 §7" in c for c in fact.get("conditions", ()))):
-                        lines.append("LGPLv3 incorporates GPLv3. The Library stays covered and ordinary GPL "
-                                     "duties continue unless displaced. Check whether additional permissions "
-                                     "were removed under GPLv3 §7. With every Combined Work copy, prominently "
-                                     "identify Library use and LGPL coverage and supply both licenses. If the "
-                                     "work displays copyright notices at runtime, include the Library copyright "
-                                     "and direct users to both texts. This is separate from GPL interface notices. "
-                                     f"[{fact['claim']['id']}@1]")
-                    elif fact.get("scope", {}).get("edition") == "gnu-gpl-3.0":
+                    if note := guidance.library_finding("special_exception", fact):
+                        lines.append(note)
+                    elif guidance.companion_edition(fact):
                         library_checks.append("For the separate GPL combination question see "
                                               "--attribute special_exception. It does not resolve the Library exemption.")
                         continue
                     show(side, fact, follow="special_exception")
-        for key, claim_id, summary in (
-                ("verbatim-copy-notices", "verbatim-copy-notices",
-                 "For verbatim GPLv3 source copies publish copyright notices, preserve license, applicable "
-                 "§7 nonpermissive-term and no-warranty notices, and supply the license."),
-                ("modified-interface-notices", "modified-interface-notices",
-                 "When conveying modified source under GPLv3 §5, prominently mark the changes and relevant "
-                 "date and state release under GPLv3 and applicable §7 conditions. "
-                 "On GPLv3 §5 conveyance each interactive interface must display Appropriate Legal Notices. "
-                 "Inherited interfaces lacking such notices need not be changed for that reason alone. "
-                 "Check newly added interfaces separately."),
-                ("source-contents", "source-contents-specific",
-                 "For GPLv3 object code, Corresponding Source includes source of specifically required linked "
-                 "libraries and subprograms. Dynamic linking alone does not decide scope. Check System Libraries, "
-                 "qualifying tools, unmodified free programs and automatically regenerable material for exclusions."),
-                ("whole-work-and-aggregation", "whole-work-and-aggregation",
-                 "Check controlled service arrangements and independent works in an aggregate separately.")):
-            for side in sides:
-                term = terms[side].get(key, {})
-                ref = term.get("claim") or {}
-                if (classes.get(key) == "insufficient_evidence" and ref.get("revision") == 1
-                        and ref.get("id") == "gnu-gpl3-context-" + claim_id and term.get("sources")
-                        and term.get("scope", {}).get("edition") == "gnu-gpl-3.0"):
-                    message = f"{summary} [{ref['id']}@1] [--attribute {key}]"
-                    (library_checks if key == "whole-work-and-aggregation" else lines).append(message)
+        for key, note in guidance.library_context(terms, classes):
+            message = f"{note} [--attribute {key}]"
+            (library_checks if key == "whole-work-and-aggregation" else lines).append(message)
         key = "technological-measures"
         if classes.get(key) == "insufficient_evidence":
             for side in sides:
@@ -2633,39 +2546,11 @@ def _copyleft_decisions(pair, classes, rows):
             # Issuing a written offer and forwarding one have separate eligibility tests.
             delivery = (*delivery[:2], "forward-source-offer", *delivery[2:])
         selected = delivery
-        version_check("running-and-contractors",
-                      "Running a service? GPLv2 leaves running unrestricted and contractor treatment open. "
-                      "GPLv3 imposes no conditions on making, running or propagating without conveyance while "
-                      "rights remain in force. Network interaction without transferring a copy is not conveyance. "
-                      "Check output and contractor conditions separately.")
-        version_check("copy-fees-and-recipients",
-                      "Charging for copies? GPLv2 allows a physical transfer fee despite no-charge licensing "
-                      "of the covered whole. GPLv3 §4 allows any copy price, but §10 bars charging to exercise "
-                      "licensed rights. Both provide automatic downstream licensing and bar further restrictions. "
-                      "Recipients get rights directly from original licensors. GPLv2 permits paid warranty "
-                      "protection and GPLv3 also permits paid support. When propagation results from a qualifying "
-                      "GPLv3 entity transaction, each party receiving a copy also gets its predecessor’s licenses "
-                      "held or grantable under §10 and a right to obtain Corresponding Source from that predecessor "
-                      "if it has or can obtain it with reasonable efforts. Check which transactions qualify.")
-        version_check("acceptance-and-sublicensing",
-                      "GPLv2 modification or distribution indicates acceptance. Under GPLv3, receiving or running "
-                      "a copy needs no acceptance, including ancillary propagation solely from peer-to-peer receipt. "
-                      "Otherwise modification or propagation signals acceptance. GPLv2 bars sublicensing "
-                      "except as expressly provided. GPLv3 bars sublicensing. Under both versions, recipients "
-                      "get licenses directly from the original licensors on redistribution (v2) or conveyance (v3).")
-        version_check("verbatim-copy-notices",
-                      "Shipping source? Include the license, publish copyright notices and preserve license "
-                      "and no-warranty notices. GPLv2 requires a warranty disclaimer on each verbatim copy. "
-                      "GPLv3 also protects notices of applicable nonpermissive §7 terms.")
-        version_check("modified-interface-notices",
-                      "Sharing modifications? On distribution under GPLv2, prominently state on changed files "
-                      "that you changed them and give each change date. At ordinary interactive startup check "
-                      "the announcement duty for programs normally reading commands interactively. An interactive "
-                      "original that normally prints no announcement qualifies for an exception. On conveyance "
-                      "under GPLv3 §5 prominently state you modified the work, give a relevant date and identify "
-                      "the license and applicable §7 terms. Each interactive interface needs Appropriate Legal "
-                      "Notices. The exception for inherited interfaces lacking notices does not automatically "
-                      "cover newly added interfaces.")
+        version_check("running-and-contractors")
+        version_check("copy-fees-and-recipients")
+        version_check("acceptance-and-sublicensing")
+        version_check("verbatim-copy-notices")
+        version_check("modified-interface-notices")
         downloads = _download_context(pair)
     elif (all(classes.get(k) == "insufficient_evidence" for k in network)
           and any(all(k in terms[s] for k in network) for s in sides)
@@ -2765,51 +2650,17 @@ def _copyleft_decisions(pair, classes, rows):
                     lines.extend("    " + t for t in item["limitations"])
     else:
         lines.extend(downloads)
-        version_check("source-format",
-                      "GPLv2 requires machine-readable source for the object-code source routes. GPLv3 §6 "
-                      "requires publicly documented formats with publicly available source implementations "
-                      "for Corresponding Source and Installation Information. No special password or key may "
-                      "be needed to unpack, read or copy them. Installation authorization is separate.")
-        version_check("technological-measures",
-                      "GPLv3 §3 excludes covered works from effective technological measures under specified "
-                      "laws. On conveyance it waives power to forbid circumvention resulting from exercise of "
-                      "GPL rights and disclaims intent to restrict operation or modification to enforce such "
-                      "laws. GPLv2 has no express equivalent. Neither establishes general circumvention rights.",
-                      suffix2="-scope")
-        version_check("supplementary-terms",
-                      "GPLv3 §7 treats legally valid whole-Program exceptions as included. A part can be used "
-                      "separately under its own exceptions, which do not extend to the whole. When conveying a copy, "
-                      "you may remove additional permissions from that copy or any part. Some require removal "
-                      "on specified modifications. For material you add, extra permissions require copyright "
-                      "permission you hold or can grant. Supplementary terms require the copyright holders’ "
-                      "authorization. Separately, a further restriction in "
-                      "a received GPLv3 notice may be removed. A restriction on incoming material under a license "
-                      "permitting GPLv3 relicensing or conveyance must not survive that step. State added terms or where to "
-                      "find them in relevant source files. See the focused evidence for permitted categories and limits. "
-                      "GPLv2 has no express AGPLv3 combination permission. GPLv3 §13 permits combining with "
-                      "AGPLv3 and conveying the result. GPLv3 stays on its part. AGPLv3 §13 network requirements "
-                      "apply to the combination subject to their own triggers.", suffix3="-permissions")
+        version_check("source-format")
+        version_check("technological-measures")
+        version_check("supplementary-terms")
         if "supplementary-terms" in shown:
-            for related in pair.get("related_evidence", ()):
-                if (related.get("source_identifier") == "AGPL-3.0-only"
-                        and related.get("attribute_id") == "network_source_offer"):
-                    for fact in related["facts"]:
-                        ref = fact["claim"]
-                        lines.append(f"  AGPLv3 §13 — {fact['statement']} [{ref['id']}@{ref['revision']}] "
-                                     "See --attribute network_source_offer for the trigger and limits.")
-        version_check("geographical-distribution-limit",
-                      "GPLv2 §8 lets the original licensing copyright holder expressly exclude countries where "
-                      "patents or copyrighted interfaces restrict distribution or use. GPLv3 has no equivalent "
-                      "express option. External territorial limits may still apply.")
-        version_check("damages-coverage",
-                      "If local law cannot give the disclaimer and liability limit effect as written, GPLv3 §17 "
-                      "directs courts to approximate an absolute waiver of civil liability connected with the "
-                      "Program under local law, unless a warranty or liability undertaking accompanies a copy "
-                      "for a fee. Check protected parties, enforceability and separate service contracts.")
-        version_check("patent-arrangement-scope",
-                      "GPLv2 §7 prevents distribution if obligations cannot be met together. It lacks GPLv3’s "
-                      "three express mechanisms below. For these, a patent license is an express agreement "
-                      "or commitment not to enforce a patent.")
+            for title, fact in guidance.related_offers(pair):
+                ref = fact["claim"]
+                lines.append(f"  {title} — {fact['statement']} [{ref['id']}@{ref['revision']}] "
+                             "See --attribute network_source_offer for the trigger and limits.")
+        version_check("geographical-distribution-limit")
+        version_check("damages-coverage")
+        version_check("patent-arrangement-scope")
         for key in ("knowing-patent-reliance", "selective-patent-extension", "discriminatory-patent-arrangement"):
             present = [s for s in sides if key in terms[s]]
             if classes.get(key) == "insufficient_evidence" and len(present) == 1:
@@ -2825,82 +2676,6 @@ def _copyleft_decisions(pair, classes, rows):
     lines.append("The findings cover different circumstances. A missing term does not establish permission, "
                  "prohibition or equivalence. Use --detailed for all conditions, exceptions and source references.")
     return lines
-
-
-def _common_grant_reading(pair, row):
-    """Compare the same acts before presenting differently scoped assessment records."""
-    key = row.get("attribute_id")
-    if key not in {"commercial_use", "ai_training", "provide_competing_product"} or not _permission_scope_note(row):
-        return ""
-    grants = {
-        "osi-mit-context-reuse-and-sale": ("osi-mit-reference-form", "express use, modification, distribution "
-                                           "and sale subject to notice preservation"),
-        "apache20-context-reuse-and-sale": ("apache-2.0-january-2004", "reproduction, preparation of defined "
-                                            "Derivative Works and distribution under the license conditions"),
-        "mpl20-context-reuse-and-sale": ("mozilla-public-license-2.0", "express use, modification and distribution "
-                                         "of Contributions subject to the source and other conditions"),
-        "osi-bsd2-context-reuse-and-sale": ("bsd-2-clause-documentary-notice", "use and redistribution subject "
-                                           "to the applicable source or binary notice conditions"),
-    }
-    readings = []
-    for side in ("left", "right"):
-        profile = pair[side]
-        records = [t for t in profile.get("context_terms", ()) if t["topic"] == "reuse-and-sale"]
-        if len(records) != 1 or len(row[side]["facts"]) != 1:
-            return ""
-        record, = records
-        ref = record.get("claim") or {}
-        edition, reading = grants.get(ref.get("id"), (None, None))
-        fact = row[side]["facts"][0]
-        if (not edition or ref.get("revision") != 1 or not record.get("sources")
-                or fact.get("scope", {}).get("licensing-attribute") != key
-                or edition != profile.get("edition") or record.get("scope", {}).get("edition") != edition
-                or fact.get("scope", {}).get("edition") != edition or fact.get("qualification") != "selected-sces"
-                or (fact.get("projection") or {}).get("source_predicate") not in {"permission", "partial-coverage"}):
-            return ""
-        readings.append(f"{profile.get('compared_as') or profile['name']} — {reading} [{ref['id']}@1].")
-        if edition == "osi-mit-reference-form" and key == "commercial_use":
-            for term in profile["context_terms"]:
-                if (term["topic"] == "copyright-duration" and term.get("sources")
-                        and term.get("scope", {}).get("edition") == edition
-                        and term.get("claim", {}).get("id") == "osi-mit-context-copyright-duration"
-                        and term["claim"].get("revision") == 1):
-                    readings.append("MIT grants permission free of charge. [osi-mit-context-copyright-duration@1]")
-    conclusion = {
-        "commercial_use": "Both grants support commercial reuse and redistribution of modified covered material "
-                          "under their respective conditions. Check the particular business model and rights "
-                          "outside each grant separately for both.",
-        "ai_training": "Both address use of the covered software. Applying either grant to using code as "
-                       "training input is an interpretation. Training-specific coverage remains unresolved "
-                       "for both, including rights in separate data, models and outputs.",
-        "provide_competing_product": "Both address distribution of covered software. Applying either grant to "
-                                     "a component of a competing product is an interpretation. Neither finding "
-                                     "resolves permission for the entire product or other material.",
-    }[key]
-    return " ".join([conclusion, *readings])
-
-
-def _permission_scope_note(row):
-    """An assessment gap is not an opposing term or evidence of a narrower grant."""
-    if any(len(row[s]["facts"]) != 1 for s in ("left", "right")):
-        return ""
-    facts = [row[s]["facts"][0] for s in ("left", "right")]
-    if (not all(f.get("qualification") == "selected-sces" for f in facts)
-            or {(f.get("projection") or {}).get("source_predicate") for f in facts}
-            != {"permission", "partial-coverage"}):
-        return ""
-    key = row.get("attribute_id")
-    advice = {
-        "ai_training": "Separate running or modifying covered software from rights in training data, "
-                       "models and outputs.",
-        "provide_competing_product": "Separate sale or distribution of the covered software from "
-                                     "rights in the other parts of a competing product.",
-        "commercial_use": "Compare the covered acts in the copyright grants before assessing "
-                          "a particular business model.",
-        "hosted_service_use": "Separate running the software from providing services, content or copies.",
-    }.get(key, "Compare the same activity and materials.")
-    return (advice + " Applying a general grant to a particular use requires interpretation. "
-            "These different assessment scopes establish no permission advantage for either edition.")
 
 
 def _matching_risk_terms(pair, key):
@@ -2920,41 +2695,6 @@ def _matching_risk_terms(pair, key):
         refs = ", ".join(f"{t['claim']['id']}@{t['claim']['revision']}" for t in terms)
         lines.append(f"  Matching findings in both editions — {terms[0]['statement']} [{refs}]")
     return lines
-
-
-def _binary_source_absence(row):
-    if row.get("attribute_id") != "source_disclosure":
-        return ""
-    expected = {"osi-mit-reference-form": "mit-osi-complete-20261216-source-disclosure-source-term",
-                "apache-2.0-january-2004": "apache2-complete-20261216-source-disclosure-bounded-absence"}
-    refs = []
-    for side in ("left", "right"):
-        if len(row[side]["facts"]) != 1:
-            return ""
-        fact, = row[side]["facts"]
-        identifier = expected.pop(fact.get("scope", {}).get("edition"), None)
-        ref = fact.get("claim") or {}
-        if (not identifier or not fact.get("sources") or ref.get("id") != identifier or ref.get("revision") != 1
-                or fact.get("qualification") != "selected-sces"
-                or (fact.get("projection") or {}).get("source_predicate") != "explicit-absence"):
-            return ""
-        refs.append(identifier + "@1")
-    return ("Neither the complete MIT form nor Apache §§1–9 expressly requires corresponding source delivery "
-            "for binary redistribution. Notice duties still apply. This shared omission establishes no further "
-            "permission. [" + ", ".join(refs) + "]")
-
-
-def _marking_boundary(pair):
-    for side in ("left", "right"):
-        for term in pair[side].get("context_terms", ()):
-            ref = term.get("claim") or {}
-            if (term["topic"] == "notice-content" and ref.get("id") == "apache20-context-notice-content-scope"
-                    and ref.get("revision") == 1 and term.get("scope", {}).get("edition") == "apache-2.0-january-2004"
-                    and term.get("sources")):
-                return ("Apache §4(b) requires prominent change notices on modified files. The derivative "
-                        "Source limitation in §4(c) concerns preserving upstream notices. The narrower "
-                        "assessment below establishes no Object exemption. [apache20-context-notice-content-scope@1]")
-    return ""
 
 
 _MARKING_SCOPE = ("Read --attribute mark_changes alongside --attribute notice-content. "
@@ -3131,15 +2871,11 @@ def _distribution_decisions(pair, classes, rows):
                                    include_boundaries=True, decision_order=selected))
     if followups:
         risk = [terms[side].get(topic, {}) for side in sides for topic in ("default-warranty", "damages-coverage")]
-        if (all(t.get("sources") and t.get("claim", {}).get("revision") == 1 for t in risk)
-                and {t["claim"]["id"] for t in risk} == {
-                    "mpl20-context-default-warranty", "mpl20-context-damages-coverage",
-                    "apache20-context-default-warranty", "apache20-context-damages-coverage"}):
-            notes.append("Both supply software as is by default. MPL §7 limits liability for Contributors and "
-                         "permitted distributors. Apache §8 names Contributors. Distribution alone does not "
-                         "establish Contributor status. Check exceptions, costs and enforceability with "
+        if note := guidance.shared_risk(risk):
+            text, references = note
+            notes.append(text + " Check exceptions, costs and enforceability with "
                          "--attribute default-warranty and --attribute damages-coverage. ["
-                         + ", ".join(t["claim"]["id"] + "@1" for t in risk) + "]")
+                         + ", ".join(references) + "]")
         notes.extend(["Before an affiliate brings a patent claim, check whose rights are at risk "
                       "under --attribute organizational-scope.",
                       "", "Other decisions to check before relying on this comparison",
@@ -3607,15 +3343,8 @@ def _comparison_body(pair, *, detailed=False, index_qualifications=False):
                     _append_evaluated_evidence(lines, {**fact, "evaluation_outcome": fact["state"]}, "Evidence")
                     if _automatic_termination(fact):
                         for term in pair[side].get("context_terms", ()):
-                            ref = term.get("claim") or {}
-                            if (term["topic"] == "noncompliance-reinstatement"
-                                    and ref.get("id") == "mpl20-context-noncompliance-reinstatement-scope"
-                                    and ref.get("revision") == 1 and term.get("conditions")
-                                    and term.get("scope", {}).get("edition") == fact["scope"]["edition"]):
-                                lines.append("    Read ‘permanent’ in the record above as ongoing reinstatement "
-                                             "for this breach. It does not rule out later termination. "
-                                             + term["statement"] + " " + " ".join(term["conditions"])
-                                             + f" [{ref['id']}@1]")
+                            if note := guidance.reinstatement(fact, term):
+                                lines.append("    " + note)
                     if key == "reciprocity_file" and not provisional:
                         for term in pair[side].get("context_terms", ()):
                             if (term["topic"] == "whole-work-and-aggregation" and term.get("claim")
@@ -4209,11 +3938,36 @@ def _knowledge(catalog, policy, observations):
     return observations
 
 
+def _difference_summary(view):
+    """Index the contrasting rows while keeping uncertainties and identifiers explicit."""
+    ids = [view[side]["compared_as"] for side in ("left", "right")]
+    lines = [f"{ids[0]} versus {ids[1]} ({view['knowledge_qualification']})", *_identifier_lines(view)]
+    for row in view["rows"]:
+        key, kind = row["attribute_id"], row["classification"]
+        label = _COMPARISON_LABELS.get(kind, kind.replace("_", " "))
+        lines.append(f"{key} — {label}")
+        for name, side in zip(ids, ("left", "right")):
+            cell = row[side]
+            states = ([_recorded_state(f) for f in cell["facts"]] if "facts" in cell else [cell["state"]])
+            lines.append(f"  {name}  {', '.join(states)}")
+    if not view["rows"]:
+        lines.append("No contrasting attribute findings in this selection.")
+    if view["omitted_classifications"]:
+        lines.append("Omitted rows by classification")
+        for kind, count in view["omitted_classifications"].items():
+            lines.append(f"  {kind.replace('_', ' ')}  {count}")
+    lines.append(view["coverage_note"])
+    lines.append("Use --json for complete rows or repeat with --attribute ID for conditions, limits and evidence.")
+    return "\n".join(lines)
+
+
 def compare_command(catalog, args, *, observations=None):
     identifiers = args.identifiers
     attribute = getattr(args, "attribute", None)
     search = getattr(args, "find_topic", None)
     topics = getattr(args, "topics", False) or search is not None
+    require(not getattr(args, "differences_only", False) or not (topics or args.legal or args.detailed),
+            "use --differences-only separately from topic search, --legal or --detailed")
     require(not topics or (attribute is None and not args.legal and not args.detailed),
             "use topic search separately from --attribute, --detailed or --legal")
     session, provenance = None, None
@@ -4257,6 +4011,9 @@ def _compare_loaded_pair(catalog, args, identifiers, session, provenance, *, att
             pair["focused_attribute"] = attribute
             pair["classifications"] = {pair["rows"][0]["classification"]: 1}
     pair["format"] = "license-comparison-v1"
+    if getattr(args, "differences_only", False):
+        view = guidance.attribute_differences(pair)
+        return view, None if args.json else _difference_summary(view)
     if topics:
         entries = _comparison_topics(pair, search)
         return {**pair, "topic_index": entries}, None if args.json else _topic_text(pair, entries)
@@ -6934,9 +6691,7 @@ def _draft_distribution_overview(view, *, private_mit=False):
             action = (f"When offering the software, the draft requires the offeror to give {recipient} the "
                       "complete offer, including the readable coverage statement and a written record identifying "
                       "both parties, the release and any evaluation workflow")
-            finding = ("MIT has no equivalent express delivery duty. Its copyright and permission notices still "
-                       "apply to copies or substantial portions. Actual delivery, adequacy of the record and "
-                       "authority remain unverified.")
+            finding = guidance.private_delivery()
         elif states == {"explicit_absence"}:
             finding = "The recorded text lacks this express duty in the assessed scope."
         elif states == {"not_addressed"}:
@@ -7099,89 +6854,6 @@ def _private_draft_basis(comparison):
         return None
 
     return view, rows, terms, paragraphs, activity, units
-
-
-def _private_mit_notes(view, rows, terms, paragraphs, activity, units):
-    """Reading aids for the retained OSI response and the two checked draft forms."""
-    digest = "sha256:b67e5882b04bbc343a9a2ec2fd9b8d04731086d9f63243ce130e238b1a1d03c2"
-    if (view.get("edition") != "osi-mit-reference-form"
-            or units[1]["rendered_sha256"] != "36e731e7562ef90ee32b27eb42f5448a295c5c88158f986a07aa9e64624e3403"
-            or any(u.get("qualifications", {}).get("composition") !=
-                   {"id": u["id"] + "-composition", "revision": 1, "kind": "claim"} for u in units)):
-        return {}
-    # Bind the complete grant with only its two variable positions restored.
-    # A party name can itself occur in other paragraphs.
-    fields = view.get("rendered_fields") or {}
-    template = paragraphs.copy()
-    for index, prefix, key in (
-            (0, "The offeror identifies the recipient organization as ", "RECIPIENT_ID"),
-            (4, "The organization may use these permissions only to decide whether to acquire "
-                "the software for workflow ", "WORKFLOW_ID")):
-        if index == 4 and activity == "private-internal":
-            continue
-        value = fields.get(key)
-        if not value or not template[index].startswith(prefix + value):
-            return {}
-        template[index] = prefix + "{{" + key + "}}" + template[index][len(prefix + value):]
-    expected = {"private-evaluation": "3e8373805d92e58a56268f530f1676db16e1953549f1f70bed7d4fd910ec3770",
-                "private-internal": "5f25ccfd327f248f23dfa5867b33118665e81f604d49bff9ff593f9839466aaa"}
-    if sha256("\n\n".join(template).encode()).hexdigest() != expected[activity]:
-        return {}
-
-    def bound(record, identifier):
-        return (record.get("claim", {}).get("id") == identifier
-                and record["claim"].get("revision") == 1
-                and record.get("scope", {}).get("provenance") == digest
-                and record["scope"].get("edition") == view["edition"]
-                and any(s.get("basis") == {"id": "mit-osi-reference-record-395-terms", "kind": "source", "revision": 3}
-                        and s.get("claim") == record["claim"] and digest in s.get("citation", {}).get("locator", "")
-                        for s in record.get("sources", ())))
-
-    for topic in ("copyright-duration", "notice-content", "reuse-and-sale", "default-warranty", "damages-coverage"):
-        if not bound(terms[topic], "osi-mit-context-" + topic):
-            return {}
-    for key in ("provide_coverage_statement", "termination_for_breach", "hosted_service_use"):
-        fact = rows[key]["facts"][0]
-        if (not bound(fact, "mit-osi-complete-20261216-" + key.replace("_", "-") + "-source-term")
-                or (key != "hosted_service_use"
-                    and (fact.get("projection") or {}).get("source_predicate") != "explicit-absence")):
-            return {}
-    if activity == "private-evaluation":
-        workflow = fields["WORKFLOW_ID"]
-        purpose = (f"Evaluate only to decide whether to acquire the software for {workflow}. "
-                   "Business procurement is allowed, production is forbidden. Day 31 is the last permitted "
-                   "day unless permissions end earlier. A recipient violation ends them immediately.")
-        workflow_note = "Verify the workflow identifier against the written record."
-    else:
-        if fields.get("WORKFLOW_ID"):
-            return {}
-        purpose = "The draft allows the recipient's own internal operations, including ordinary commercial use."
-        workflow_note = ("This internal draft specifies no evaluation workflow. The generic delivery reference "
-                         "does not establish an evaluation restriction.")
-    return {
-        "use": purpose + " Only employees acting for the recipient on systems it exclusively controls may "
-               "exercise these permissions. Commercial operation under MIT is an interpretation of its broad "
-               "grant, subject to notices. [osi-mit-context-reuse-and-sale@1]",
-        "hosting": "MIT does not separately address hosting or network access. Applying its use grant to hosting "
-                   "is an interpretation. The draft bars service for others even without copy transfer. Internal "
-                   "hosting may fit only within the purpose, personnel, system and time limits.",
-        "delivery": "MIT supplies YEAR and COPYRIGHT HOLDER placeholders. Its copy notice condition specifies "
-                    "no equivalent file inventory, workflow or written delivery record. " + workflow_note +
-                    " Delivery and adequacy remain unverified. Offeror failure does not trigger recipient "
-                    "termination under this draft. Other consequences remain open. [osi-mit-context-notice-content@1]",
-        "end": "MIT specifies no breach termination, breach notice, cure, reinstatement or scheduled expiry "
-               "procedure. Neither automatic termination nor continued permission follows from that silence. "
-               "[osi-mit-context-copyright-duration@1]",
-        "risk": "The draft expressly continues both the warranty and liability exclusions after permissions end, "
-                "to the extent allowed by law. MIT has no express survival term. Actual continuation under MIT, "
-                "comparative scope and enforceability remain open. [osi-mit-context-default-warranty@1, "
-                "osi-mit-context-damages-coverage@1]",
-        "source": "OSI record 395, terms revision 3, " + digest +
-                  ". Raw response byte ranges, end excluded. Copyright [391,580), grant [617,1070), "
-                  "notice [1072,1206), warranty and liability [1208,1688). Textual omissions refer to the "
-                  "complete rendered form in that response. These ranges do not establish correspondence "
-                  "with earlier captures. Different response hashes alone do not prove changed terms.",
-    }
 
 
 def _private_draft_overview(comparison):

@@ -22,7 +22,7 @@ from license_index import index as maintainer
 
 def parser(prog="license-index"):
     cli = argparse.ArgumentParser(prog=prog, description=__doc__)
-    version = "1.0.0.dev3" if prog == "license-tools" else VERSION
+    version = "1.0.0.dev4" if prog == "license-tools" else VERSION
     cli.add_argument("--version", action="version", version=f"%(prog)s {version}")
     cli.add_argument("--json", action="store_true", help="return structured JSON")
     location = cli.add_mutually_exclusive_group()
@@ -87,6 +87,8 @@ def parser(prog="license-index"):
             sub.add_argument("--attribute", metavar="ID", help="inspect one question or recorded activity topic with its evidence and limits")
             sub.add_argument("--policy", type=Path, help="verify the active release with its pinned SCES checkout")
             sub.add_argument("--detailed", action="store_true", help="show all differences, conditions and limits")
+            sub.add_argument("--differences-only", action="store_true",
+                             help="list contrasting attribute findings and separately count omitted or open rows")
             sub.add_argument("--legal", action="store_true", help="inspect source references and available original passages")
         if command == "expression":
             sub.add_argument("expression")
@@ -280,7 +282,7 @@ def execute(catalog, args, *, observations=None):
             from .licensing_cli import compare_command
             return compare_command(catalog, args, observations=observations)
         require(not (args.policy or args.detailed or args.legal or args.attribute is not None
-                     or args.topics or args.find_topic is not None or args.also),
+                     or args.differences_only or args.topics or args.find_topic is not None or args.also),
                 "comparison options require exactly two licenses")
         result = comparison(catalog, args.identifiers)
         sections = ["Provisional comparison"]

@@ -117,5 +117,8 @@ def dispatch(args, execute):
     if args.dataset is None and args.dataset_sha256 is None and args.command != "validate":
         return execute(Catalog(package), args)
     engine, payload = Engine.open_product(package, sha256=args.dataset_sha256)
+    if args.command == "validate":
+        from license_index.index import validate_product
+        return validate_product(engine, payload, args)
     with observation_catalog(engine, payload) as (catalog, observations, _):
         return execute(catalog, args, observations=observations)

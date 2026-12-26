@@ -2194,13 +2194,57 @@ class CompareTests(TestCase):
         _comparison_passages(catalog, pair)
         self.assertFalse(row["legal"]["left"]["passages"])
 
+    def test_differences_only_preserves_full_rows_and_counts_uncertainty(self):
+        catalog = SimpleNamespace(root=Path("."), packaged=set(), text=None)
+
+        def run(*args):
+            return execute(catalog, parser().parse_args(["compare", *args, "--policy", "fixture"]))
+
+        with patch("license_tools.licensing_cli.load_knowledge", return_value=(self.snapshot, {})):
+            for left, right in (("a", "b"), ("b", "a")):
+                full, _ = run(left, right, "--json")
+                view, text = run(left, right, "--differences-only")
+                self.assertIn("restriction difference", text)
+                self.assertIn("unresolved  1", text)
+                self.assertEqual(view["format"], "license-attribute-differences-v1")
+                self.assertEqual(view["omitted_classifications"],
+                                 {"equivalent_findings": 1, "insufficient_evidence": 1, "unresolved": 1})
+                self.assertEqual(view["rows"], [row for row in full["rows"]
+                                                if row["attribute_id"] in {"use", "scope", "terms", "silent"}])
+                self.assertEqual(view, run(left, right, "--json", "--differences-only")[0])
+            same, text = run("a", "a-alias", "--differences-only")
+            self.assertFalse(same["rows"])
+            self.assertEqual(sum(same["omitted_classifications"].values()), 7)
+            self.assertIn("No contrasting attribute findings", text)
+            self.assertIn("do not establish equivalence", text)
+            focused, _ = run("a", "b", "--attribute", "unknown", "--differences-only")
+            self.assertEqual(focused["omitted_classifications"], {"unresolved": 1})
+            for option in (["--legal"], ["--detailed"], ["--topics"], ["--find-topic", "use"]):
+                with self.assertRaises(DataError):
+                    run("a", "b", "--differences-only", *option)
+        with self.assertRaises(DataError):
+            execute(catalog, parser().parse_args(["compare", "a", "b", "c", "--differences-only"]))
+
+    def test_provisional_differences_are_wording_only(self):
+        args = parser().parse_args(["compare", "MIT", "Apache-2.0", "--differences-only"])
+        result, summary = execute(Catalog(ROOT), args)
+        self.assertEqual(result["knowledge_qualification"], "provisional")
+        self.assertIn("provisional", summary)
+        self.assertNotIn("records", result)
+        self.assertTrue(result["rows"])
+        for row in result["rows"]:
+            self.assertEqual(row["classification"], "textual_treatment")
+            for side in ("left", "right"):
+                self.assertTrue(row[side]["sources"])
+
     def test_additional_pairs_share_one_load_and_preserve_individual_results(self):
         catalog = SimpleNamespace(root=Path("."), packaged=set(), text=None)
 
         def run(*args):
             return execute(catalog, parser().parse_args(["compare", *args, "--policy", "fixture"]))
         with patch("license_tools.licensing_cli.load_knowledge", return_value=(self.snapshot, {})) as load:
-            for flags in ([], ["--json"], ["--topics"], ["--detailed"], ["--json", "--legal"]):
+            for flags in ([], ["--json"], ["--topics"], ["--detailed"], ["--json", "--legal"],
+                          ["--differences-only"], ["--json", "--differences-only"]):
                 with self.subTest(flags=flags):
                     expected = [run(a, b, *flags) for a, b in (("a", "b"), ("b", "a"), ("a", "a"))]
                     load.reset_mock()

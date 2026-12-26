@@ -5,7 +5,7 @@
 For an extracted portable installation, use Python 3.11 or newer. From the directory containing the launchers, run `./license-tools --version` on Unix or `.\license-tools.cmd --version` in Windows PowerShell. Restore the Unix executable bits with `chmod +x license-tools license-index` if your ZIP reader discarded them. For a local wheel installation place all three verified wheels in one directory and run the following in a clean virtual environment.
 
 ```sh
-python -I -m pip install --no-index --find-links PATH_TO_WHEELS software-commons-license-tools==1.0.0.dev3
+python -I -m pip install --no-index --find-links PATH_TO_WHEELS software-commons-license-tools==1.0.0.dev4
 license-tools --dataset KNOWLEDGE.zip --dataset-sha256 DOCUMENT_SHA256 interpret
 ```
 
@@ -41,6 +41,7 @@ Use the launcher from the project where you want to create a license file. Use `
 | `explain ID` | Brief, detailed and scenario-level provisional research with sources, where available. |
 | `compare FIRST SECOND` | Show practical differences and material uncertainty. Use `--detailed` for conditions and exceptions, `--legal` for permitted text and exact references, or `--json` for the machine report. |
 | `compare FIRST SECOND --topics` | List available questions. Use `--find-topic TEXT` to search or `--attribute ID` to inspect a topic separately. |
+| `compare FIRST SECOND --differences-only` | List attribute contrasts. Add `--json` for full findings, conditions and evidence in each retained row. Omitted counts distinguish matching findings, label changes, unresolved questions and missing evidence. Use `--attribute ID` to narrow the view or `--also FIRST SECOND` to add a pair. Use the full comparison for activity and version terms. |
 | `compare FIRST SECOND --also THIRD FOURTH --json` | Compare independent pairs with the same loaded evidence. Repeat `--also` to add pairs. |
 | `compare FIRST SECOND THIRD` | Retain the legacy provisional comparison for three or more positional identifiers. Pair-specific options require exactly two positional identifiers. |
 | `sources ID` | Upstream location, byte fingerprints, archived discovery origins and explanation citations. |
