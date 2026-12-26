@@ -1,0 +1,106 @@
+"""Check two wheel builds and exercise the independently installed commands."""
+
+import argparse
+from hashlib import file_digest, sha256
+from importlib.metadata import version
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+from commons_engine import Engine
+
+
+def check(condition, reason):
+    if not condition:
+        raise ValueError(reason)
+
+
+def inventory(directory):
+    return {p.name: sha256(p.read_bytes()).hexdigest() for p in sorted(directory.glob("*.whl"))}
+
+
+def run(*args, cwd, expected=0):
+    result = subprocess.run([str(value) for value in args], stdin=subprocess.DEVNULL,
+                            capture_output=True, cwd=cwd, timeout=240)
+    check(result.returncode == expected, (args, result.stderr[-500:]))
+    if expected:
+        check(not result.stdout, "unexpected output on failure")
+        return result.stderr
+    return result.stdout
+
+
+def verify_portable(root, package, pin):
+    reader = Engine.open(package, sha256=pin)
+    check(reader.identity["dataset"] == "license-index", "unexpected data product")
+    command = [sys.executable, "-I", "-B", "-m", "license_tools",
+               "--dataset", package, "--dataset-sha256", pin]
+    status = json.loads(run(*command, "interpret", cwd=root))
+    check(status == reader.describe() and status["approval"] is None, "unexpected knowledge description")
+    source = run(*command, "interpret", "classify", "--input",
+                 '{"id":"MIT","kind":"license","lifecycle":"active"}', cwd=root)
+    check(json.loads(source) == reader.run("classify", id="MIT", kind="license", lifecycle="active"),
+          "application and interpreter disagree")
+    archives = []
+    for label in ("first.zip", "second.zip"):
+        path = root / label
+        response = json.loads(run(*command, "bundle", path, cwd=root))
+        check(response["identity"] == reader.identity, "rebundling changed edition")
+        with path.open("rb") as stream:
+            archives.append(file_digest(stream, "sha256").hexdigest())
+    check(archives[0] == archives[1], "portable builds differ")
+    unpacked = root / "portable application"
+    with ZipFile(root / "first.zip") as archive:
+        check(archive.getinfo("license-tools").external_attr >> 16 == 0o100755, "launcher mode")
+        check("tools/license_tools/manual/CLI.md" in archive.namelist(), "missing offline guide")
+        archive.extractall(unpacked)
+    # Disable installed packages for all portable processes.
+    isolated = [sys.executable, "-I", "-S", "-B", unpacked / "tools/run_isolated.py"]
+    check(run(*isolated, "tools", "--version", cwd=root).startswith(b"license-tools "), "new launcher")
+    check(run(*isolated, "index", "--version", cwd=root).startswith(b"license-index "), "legacy launcher")
+    pair = json.loads(run(*isolated, "tools", "compare", "MIT", "Apache-2.0", "--json", cwd=root))
+    check(pair["knowledge_qualification"] == "archive-observation" and len(pair["rows"]) == 33,
+          "incomplete comparison or elevated offline evidence")
+    decision = json.loads(run(*isolated, "index", "choose", "--json", cwd=root))
+    check(decision["status"] == "unverified_archive" and decision["recommended"] is None,
+          "archive issued a recommendation")
+    target = root / "unsupported.zip"
+    run(*isolated, "tools", "generate", "--write", "--output", target, "--json", cwd=root, expected=1)
+    check(not target.exists(), "unsupported draft was written")
+    (unpacked / "catalog.json").write_bytes(b"{}")
+    error = run(*isolated, "tools", "--dataset-sha256", pin, "list", "--json", cwd=root, expected=1)
+    check("attachment" in json.loads(error)["error"], "tampered product accepted or wrong error")
+    return {"portable_sha256": archives[0], "identity": reader.identity, "checked_twice": True}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--wheels", type=Path, nargs=2, required=True)
+    parser.add_argument("--index", type=Path, required=True)
+    parser.add_argument("--dataset", type=Path)
+    parser.add_argument("--sha256")
+    args = parser.parse_args()
+    if bool(args.dataset) != bool(args.sha256):
+        parser.error("supply both dataset and canonical digest")
+    first, second = map(inventory, args.wheels)
+    check(first == second and len(first) == 3, "three reproducible wheels required")
+    for component, edition in (("engine", "1.1.1"), ("license-index", "1.0.0.dev1"),
+                               ("license-tools", "1.0.0.dev1")):
+        check(version("software-commons-" + component) == edition, f"wrong installed edition of {component}")
+    with TemporaryDirectory(prefix="licensed-") as temp:
+        root = Path(temp).resolve()
+        (root / "license_tools.py").write_text("raise RuntimeError('shadow import')\n", encoding="ascii")
+        command = [sys.executable, "-I", "-B", "-m", "license_tools"]
+        check(run(*command, "--version", cwd=root).strip() == b"license-tools 1.0.0.dev1", "version")
+        result = run(*command, "--root", args.index.resolve(), "show", "MIT", "--json", cwd=root)
+        check(json.loads(result)["record"]["origin"]["identifier"] == "MIT", "lookup")
+        report = {"wheels": first, "installation": "verified"}
+        if args.dataset:
+            report.update(verify_portable(root, args.dataset.resolve(), args.sha256))
+    print(json.dumps(report, sort_keys=True, indent=2))
+
+
+if __name__ == "__main__":
+    main()

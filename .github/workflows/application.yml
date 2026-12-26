@@ -1,0 +1,69 @@
+name: License applications
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  applications:
+    name: Installed suite on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15-intel]
+    env:
+      SOURCE_DATE_EPOCH: "1704067200"
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          path: suite
+          persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: software-commons/commons-engine
+          ref: a86b40ced8a6c064b47033a14bcfcbd16f16a35f
+          path: engine
+          persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: software-commons/license-index
+          ref: 9c6f1ff009086c13384aaecaccf6d62de10acc75
+          path: index
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: software-commons/.github
+          ref: 71bd4a3e651253ede1e4506e4db6781043ff4837
+          path: policy
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: "3.12"
+      - name: Prepare build tools and optional schema checks
+        run: python -I -m pip install --disable-pip-version-check setuptools==80.9.0 wheel==0.45.1 -r policy/tools/sces/requirements.txt
+      - name: Build and install the three wheels without a registry
+        run: |
+          python -I -m pip wheel --no-index --no-build-isolation --no-deps ./engine ./index ./suite -w first
+          python -I -m pip wheel --no-index --no-build-isolation --no-deps ./engine ./index ./suite -w second
+          python -I -m pip install --no-index --find-links first software-commons-license-tools==1.0.0.dev1
+          license-data --version
+          license-index --version
+          license-tools --version
+      - name: Reproduce wheels and exercise an installed lookup
+        run: python -I -B suite/scripts/installed.py --index index --wheels first second
+      - name: Run interviews, comparison, generation, installation and historical fixtures
+        run: python -I -B suite/scripts/verify.py --index index --engine engine
+      - name: Build and check two complete portable installations
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          python -I -B index/tools/run_isolated.py index knowledge knowledge.zip --policy policy
+          python -I -B suite/scripts/installed.py --index index --wheels first second \
+            --dataset knowledge.zip --sha256 4ae8017195e39e8d88de2ad0e643532dc104cc112e24a80ac52938ed24eb1c01

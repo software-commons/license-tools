@@ -1,0 +1,11 @@
+Software Commons
+License Tools
+
+Adapted from Software Commons License Index at revision
+3c6b6f3dabee56d0333a47b8e7c81a08fcd6d2cd under Apache License 2.0.
+The application code and tests have been separated from evidence
+qualification, common interpretation, and domain assessments.
+Original project https://github.com/software-commons/license-index
+
+License texts and upstream data in separately obtained datasets
+retain the rights, provenance and limitations provided with those datasets.
