@@ -121,6 +121,7 @@ class SelectionSession(Assessment):
     def answer(self, attribute_id: str, state: str, *, strength: str = "preference",
                conditions=(), context=None, context_actions=None,
                applicability_confirmation=None):
+        self.snapshot.require_current_selection()
         require(attribute_id in self.definitions, f"unknown attribute: {attribute_id}")
         definition = self.definitions[attribute_id]
         require(state in definition.options, f"invalid answer for {attribute_id}: {state}")
@@ -242,10 +243,7 @@ class SelectionSession(Assessment):
             attribute_id, state, strength, tuple(conditions), dict(context),
             normalized_actions, question_direction(definition), applicability_confirmation
         )
-        active_ids = set(self._active_answers())
-        for key, prior in tuple(self.answers.items()):
-            if key not in active_ids and prior.applicability_confirmation is not None:
-                self.answers[key] = dataclass_replace(prior, applicability_confirmation=None)
+        self._clear_suspended_confirmations()
         if state == "no_preference":
             self.context_skips = {item for item in self.context_skips if item[0] != attribute_id}
         else:
@@ -271,9 +269,18 @@ class SelectionSession(Assessment):
         kwargs.setdefault("applicability_confirmation", None)
         return self.answer(attribute_id, state, **kwargs)
 
+    def _clear_suspended_confirmations(self):
+        """Keep follow-up preferences, but require a fresh decision when their scope returns."""
+        active = self._active_answers()
+        for key, prior in self.answers.items():
+            if key not in active and prior.applicability_confirmation is not None:
+                self.answers[key] = dataclass_replace(prior, applicability_confirmation=None)
+
     def remove(self, attribute_id: str):
+        self.snapshot.require_current_selection()
         require(attribute_id in self.answers, f"no earlier answer for {attribute_id}")
         del self.answers[attribute_id]
+        self._clear_suspended_confirmations()
         self.context_skips = {item for item in self.context_skips if item[0] != attribute_id}
         progress = self.progress()
         self.history.append({"action": "remove", "attribute_id": attribute_id,

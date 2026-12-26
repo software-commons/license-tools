@@ -1,6 +1,7 @@
 """Check two wheel builds and exercise the independently installed commands."""
 
 import argparse
+from email.parser import BytesParser
 from hashlib import file_digest, sha256
 from importlib.metadata import version
 import json
@@ -20,6 +21,27 @@ def check(condition, reason):
 
 def inventory(directory):
     return {p.name: sha256(p.read_bytes()).hexdigest() for p in sorted(directory.glob("*.whl"))}
+
+
+def verify_notices(directory, component, edition):
+    """Explicitly check license files on case-sensitive and case-insensitive builders."""
+    prefix = "software_commons_" + component.replace("-", "_") + "-" + edition
+    info = prefix + ".dist-info/"
+    expected = ["LICENSE"] if component == "license-index" else ["LICENSE", "NOTICE"]
+    root = Path(__file__).resolve().parents[1]
+    with ZipFile(directory / (prefix + "-py3-none-any.whl")) as wheel:
+        metadata = BytesParser().parsebytes(wheel.read(info + "METADATA"))
+        files = [name.removeprefix(info + "licenses/") for name in wheel.namelist()
+                 if name.startswith(info + "licenses/")]
+        check(sorted(files) == sorted(metadata.get_all("License-File", [])) == expected,
+              (component, "unexpected license files", files))
+        check(wheel.read(info + "licenses/LICENSE") == (root / "LICENSE").read_bytes(),
+              (component, "license differs from the reviewed Apache-2.0 text"))
+        if "NOTICE" in expected:
+            notice = wheel.read(info + "licenses/NOTICE")
+            check(notice.strip(), (component, "empty notice"))
+            if component == "license-tools":
+                check(notice == (root / "NOTICE").read_bytes(), "application notice changed")
 
 
 def run(*args, cwd, expected=0):
@@ -97,14 +119,15 @@ def main():
         parser.error("supply both dataset and canonical digest")
     first, second = map(inventory, args.wheels)
     check(first == second and len(first) == 3, "three reproducible wheels required")
-    for component, edition in (("engine", "1.2.0"), ("license-index", "1.0.0.dev2"),
-                               ("license-tools", "1.0.0.dev2")):
+    for component, edition in (("engine", "1.2.0"), ("license-index", "1.0.0.dev3"),
+                               ("license-tools", "1.0.0.dev3")):
         check(version("software-commons-" + component) == edition, f"wrong installed edition of {component}")
+        verify_notices(args.wheels[0], component, edition)
     with TemporaryDirectory(prefix="licensed-") as temp:
         root = Path(temp).resolve()
         (root / "license_tools.py").write_text("raise RuntimeError('shadow import')\n", encoding="ascii")
         command = [sys.executable, "-I", "-B", "-m", "license_tools"]
-        check(run(*command, "--version", cwd=root).strip() == b"license-tools 1.0.0.dev2", "version")
+        check(run(*command, "--version", cwd=root).strip() == b"license-tools 1.0.0.dev3", "version")
         result = run(*command, "--root", args.index.resolve(), "show", "MIT", "--json", cwd=root)
         check(json.loads(result)["record"]["origin"]["identifier"] == "MIT", "lookup")
         report = {"wheels": first, "installation": "verified"}

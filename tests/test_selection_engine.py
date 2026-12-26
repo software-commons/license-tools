@@ -2092,6 +2092,54 @@ class FrameworkTests(unittest.TestCase):
 
 
 class SelectionTests(unittest.TestCase):
+    def test_losing_last_prerequisite_revokes_scope_decisions(self):
+        from dataclasses import replace
+        from license_index.licensing_framework import AttributeFact, LicenseCandidate
+
+        path = replace(definition("path"), activate_any={"first": ("permit",), "second": ("permit",)})
+        scope = definition("scope", activate_when={"path": ("permit",)}, direction="grant")
+        claim = {"kind": "claim", "id": "fixture", "revision": 1}
+        for reject in (False, True):
+            for action in ("remove", "revise"):
+                with self.subTest(reject=reject, action=action):
+                    fact = AttributeFact("permit" if reject else "prohibit", conditions=("Limited.",),
+                                         claim=claim, projection={"source_predicate":
+                                                                  "permission" if reject else "restriction"})
+                    decision = {"claim": claim, "conditions": ["Limited."], "context": {}}
+                    if reject:
+                        decision.update(reject_grant=True, requested_conditions=["Trial."])
+                    else:
+                        decision.update(confirmed=True)
+                    snapshot = KnowledgeSnapshot("fixture", (definition("first"), definition("second"), path, scope),
+                                                 (LicenseCandidate("a", "A", "1", (), {"scope": (fact,)}),),
+                                                 "synthetic")
+                    session = SelectionSession(snapshot)
+                    for key in ("first", "second", "path"):
+                        session.answer(key, "permit")
+                    session.answer("scope", "conditional" if reject else "permit", strength="mandatory",
+                                   conditions=["Trial."] if reject else (), applicability_confirmation=[decision])
+                    session.remove("first")
+                    self.assertEqual(session.answers["scope"].applicability_confirmation, [decision])
+                    self.assertEqual(session.inspect_candidates()[0]["tier"], "excluded")
+                    if action == "remove":
+                        session.remove("second")
+                    else:
+                        session.revise("second", "no_preference")
+                    saved = session.checkpoint()
+                    self.assertEqual([row["attribute_id"] for row in saved["inactive_answers"]], ["path", "scope"])
+                    self.assertIsNone(saved["inactive_answers"][1]["applicability_confirmation"])
+                    restored = SelectionSession.from_checkpoint(snapshot, saved)
+                    self.assertEqual(restored.checkpoint(), saved)
+                    for current in (session, restored):
+                        current.answer("first", "permit")
+                        self.assertIsNone(current.answers["scope"].applicability_confirmation)
+                        self.assertNotEqual(current.inspect_candidates()[0]["tier"], "excluded")
+                        replay = SelectionSession.from_checkpoint(snapshot, current.checkpoint())
+                        self.assertEqual(replay.checkpoint(), current.checkpoint())
+                    saved["inactive_answers"][1]["applicability_confirmation"] = [decision]
+                    with self.assertRaisesRegex(DataError, "saved selection activation"):
+                        SelectionSession.from_checkpoint(snapshot, saved)
+
     def test_only_scoped_omission_cannot_supply_a_requested_duty(self):
         from license_index.licensing_framework import AttributeFact, LicenseCandidate
         key = "network_source_offer"
@@ -4159,9 +4207,16 @@ class SelectionTests(unittest.TestCase):
         with patch("license_index.licensing_framework.datetime", wraps=datetime) as clock:
             clock.now.return_value = deadline
             session.inspect_condition("one", "use", ["notice"], {"activity": "copy"})
+            session.answer("use", "permit")
+            previous = dict(session.answers)
             clock.now.return_value += timedelta(microseconds=1)
             with self.assertRaisesRegex(DataError, "revalidation deadline"):
                 session.inspect_condition("one", "use", ["notice"], {"activity": "copy"})
+            with self.assertRaisesRegex(DataError, "revalidation deadline"):
+                session.revise("use", "prohibit")
+            with self.assertRaisesRegex(DataError, "revalidation deadline"):
+                session.remove("use")
+            self.assertEqual(session.answers, previous)
 
             def wait_for_input():
                 clock.now.return_value = deadline + timedelta(microseconds=1)

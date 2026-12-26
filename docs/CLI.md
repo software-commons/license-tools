@@ -5,13 +5,19 @@
 For an extracted portable installation, use Python 3.11 or newer. From the directory containing the launchers, run `./license-tools --version` on Unix or `.\license-tools.cmd --version` in Windows PowerShell. Restore the Unix executable bits with `chmod +x license-tools license-index` if your ZIP reader discarded them. For a local wheel installation place all three verified wheels in one directory and run the following in a clean virtual environment.
 
 ```sh
-python -I -m pip install --no-index --find-links PATH_TO_WHEELS software-commons-license-tools==1.0.0.dev2
+python -I -m pip install --no-index --find-links PATH_TO_WHEELS software-commons-license-tools==1.0.0.dev3
 license-tools --dataset KNOWLEDGE.zip --dataset-sha256 DOCUMENT_SHA256 interpret
 ```
 
 Compare the ZIP and software digests to a trusted external inventory before executing anything. The document digest is the SHA-256 of the canonical `knowledge.json`, distinct from the ZIP digest. Provide it from an independent record. The [tested source revisions](revisions.json) identify the interpreter and Index adapter. Use the detailed scope and edition in the returned evidence. An exception target may have multiple identifiers. Only the exact applicable base expression and conditions establish the scope of the observation.
 
 `--dataset`, pinned portable reads and `interpret` for License Index replay the archived claims and bindings. Ordinary portable commands check the local files they use. Use `validate` for a full check. A valid archive remains an observation. It cannot authorize an installed license, establish legal suitability or supply a qualified recommendation.
+
+## Choosing and resuming
+
+Removing or revising a prerequisite can suspend a follow-up. The session keeps the preference and its conditions. When the last applicable path closes, it discards any confirmation of a conflict or rejection of a grant for that follow-up. Reopening a path requires a fresh scope decision before that confirmation can exclude a candidate. Another active path keeps the existing decision in force.
+
+Some earlier versions retained confirmations on suspended answers after removal. Such checkpoints fail validation. Preserve the original file, restart from the matching knowledge edition and enter the decisions again. Do not carry a confirmation over to a different context or edition.
 
 ## Development
 

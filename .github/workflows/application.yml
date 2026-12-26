@@ -39,7 +39,7 @@ jobs:
           GIT_CONFIG_VALUE_0: "true"
         with:
           repository: software-commons/license-index
-          ref: 9f331e5629bdffa4be4f7223248853854290711b
+          ref: 3c8b2ef81a20a1a3cf158d70c39554ca0641285a
           path: index
           fetch-depth: 0
           persist-credentials: false
@@ -58,7 +58,7 @@ jobs:
         run: |
           python -I -m pip wheel --no-index --no-build-isolation --no-deps ./engine ./index ./suite -w first
           python -I -m pip wheel --no-index --no-build-isolation --no-deps ./engine ./index ./suite -w second
-          python -I -m pip install --no-index --find-links first software-commons-license-tools==1.0.0.dev2
+          python -I -m pip install --no-index --find-links first software-commons-license-tools==1.0.0.dev3
           license-data --version
           license-index --version
           license-tools --version
@@ -71,4 +71,4 @@ jobs:
         run: |
           python -I -B index/tools/run_isolated.py index knowledge knowledge.zip --policy policy
           python -I -B suite/scripts/installed.py --index index --wheels first second \
-            --dataset knowledge.zip --sha256 b33108f39d43c90cad2084743d4dd64c80174dcff7584647ca6d16705350de2e
+            --dataset knowledge.zip --sha256 affef7a9ca0bb305c1a6fc00e572e54d4752df529242d8e76b1bd6fc85bb4d50
