@@ -39,7 +39,7 @@ jobs:
           GIT_CONFIG_VALUE_0: "true"
         with:
           repository: software-commons/license-index
-          ref: 6c8b962ff0a4b8f8f7bfa7f0138c6e8670fe2e55
+          ref: 2e2c7a56939ba59c330b25043a176ef6c7484de8
           path: index
           fetch-depth: 0
           persist-credentials: false
@@ -71,4 +71,4 @@ jobs:
         run: |
           python -I -B index/tools/run_isolated.py index knowledge knowledge.zip --policy policy
           python -I -B suite/scripts/installed.py --index index --wheels first second \
-            --dataset knowledge.zip --sha256 3a2bbd3dcac6b5b61944228c28f854a23e7b1be32787738f7064c67b73279818
+            --dataset knowledge.zip --sha256 d95baf0e6e48e2f7e7563ec01e7279c9a49bf8e89a188a2e93a0fd77f1029a28
