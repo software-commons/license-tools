@@ -39,7 +39,7 @@ jobs:
           GIT_CONFIG_VALUE_0: "true"
         with:
           repository: software-commons/license-index
-          ref: c5ec1c8ba9a308b6f1c41c3c3fc8aabdd626b1ce
+          ref: 7b3ba622dd10dabd55986f8f45d90868587087e2
           path: index
           fetch-depth: 0
           persist-credentials: false
