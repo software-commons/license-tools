@@ -12,7 +12,7 @@ Use Python 3.11 or newer and Git. Start in a checkout of this application. Prepa
 git clone https://github.com/software-commons/commons-engine.git ../commons-engine
 git -C ../commons-engine checkout --detach 952e8911911aaa45cebe2c49ef5007d22978e91f
 git clone -c core.longpaths=true https://github.com/software-commons/license-index.git ../license-index
-git -C ../license-index checkout --detach 5fd277dc9e119a47e327fd21a1417cd48d1038d0
+git -C ../license-index checkout --detach a472d1ce3016b835b918dfed86e770010084df99
 python -m venv .venv
 . .venv/bin/activate
 python -I -m pip install setuptools==80.9.0 wheel==0.45.1
@@ -46,7 +46,7 @@ The application collects user choices and writes files. The Index performs scope
 
 ## Compare and inspect offline
 
-Build `knowledge.zip` with the [Index instructions](https://github.com/software-commons/license-index/blob/5fd277dc9e119a47e327fd21a1417cd48d1038d0/README.md#build-and-check-the-dataset), or use a verified local copy. Use a new output path.
+Build `knowledge.zip` with the [Index instructions](https://github.com/software-commons/license-index/blob/a472d1ce3016b835b918dfed86e770010084df99/README.md#build-and-check-the-dataset), or use a verified local copy. Use a new output path.
 
 ```sh
 license-tools --dataset ../knowledge.zip interpret
@@ -74,7 +74,7 @@ Always check the applicable edition, specific work and actual conditions. `--leg
 
 ## Live selection and drafting
 
-For a full checkout, prepare the [pinned validation environment](https://github.com/software-commons/license-index/blob/5fd277dc9e119a47e327fd21a1417cd48d1038d0/README.md#development). Use the policy checkout at `71bd4a3e651253ede1e4506e4db6781043ff4837`. Preserve Git history and the original source files. Use an absolute path if working outside the repositories.
+For a full checkout, prepare the [pinned validation environment](https://github.com/software-commons/license-index/blob/a472d1ce3016b835b918dfed86e770010084df99/README.md#development). Use the policy checkout at `71bd4a3e651253ede1e4506e4db6781043ff4837`. Preserve Git history and the original source files. Use an absolute path if working outside the repositories.
 
 ```sh
 license-tools --root ../license-index choose --policy ../policy --save-session answers.json

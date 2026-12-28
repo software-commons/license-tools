@@ -1936,6 +1936,10 @@ class LicensingCliTests(unittest.TestCase):
                 "corroboration_required": False,
                 "revalidation": {"due": "2027-12-13T00:00:00Z",
                                  "triggers": ["Source change"]}}, "dependencies": []}])
+            from test_archive_fixture import link_discovery
+            rows = json.loads(claims)
+            link_discovery(root, entity, rows)
+            claims = encode(rows)
             entities = encode([entity])
             (licensing / "qualified-snapshot-v1.json").write_bytes(payload)
             (licensing / "qualified-entities-v1.json").write_bytes(entities)
@@ -1958,7 +1962,15 @@ class LicensingCliTests(unittest.TestCase):
                 (root / name).write_bytes(raw)
             claims = files["licensing/selected-claims-v1.json"]
             manifest = json.loads(files["licensing/qualified-snapshot-manifest-v1.json"])
-            loaded, provenance = load_knowledge(SimpleNamespace(root=root), policy=None)
+            loaded, provenance = load_knowledge(Catalog(root), policy=None)
+            altered = encode([dict(entity, candidate_ids=[entity["id"]])])
+            (licensing / "qualified-entities-v1.json").write_bytes(altered)
+            (licensing / "qualified-snapshot-manifest-v1.json").write_bytes(
+                encode(dict(manifest, qualified_entities_sha256=sha256(altered).hexdigest())))
+            with self.assertRaisesRegex(DataError, "archived discovery candidate"):
+                load_knowledge(Catalog(root), None)
+            (licensing / "qualified-entities-v1.json").write_bytes(entities)
+            (licensing / "qualified-snapshot-manifest-v1.json").write_bytes(encode(manifest))
             # A recomputed manifest cannot qualify a new catalog member whose
             # exact claim is missing from the archived selected inventory.
             from license_index.clause_records import clause_records_digest
@@ -1981,7 +1993,7 @@ class LicensingCliTests(unittest.TestCase):
             (licensing / "qualified-snapshot-manifest-v1.json").write_bytes(
                 encode({**manifest, "clauses_sha256": forged_digest}))
             with self.assertRaisesRegex(DataError, "not in the validated selection"):
-                load_knowledge(SimpleNamespace(root=root), policy=None)
+                load_knowledge(Catalog(root), policy=None)
             record_path.unlink()
             (licensing / "qualified-snapshot-manifest-v1.json").write_bytes(encode(manifest))
             # Even a rehashed sibling manifest cannot turn an offline
@@ -1993,7 +2005,7 @@ class LicensingCliTests(unittest.TestCase):
             (licensing / "qualified-snapshot-manifest-v1.json").write_bytes(
                 encode({**manifest, "sha256": sha256(mixed_payload).hexdigest()}))
             with self.assertRaisesRegex(DataError, "cannot claim synthetic"):
-                load_knowledge(SimpleNamespace(root=root), policy=None)
+                load_knowledge(Catalog(root), policy=None)
             self.assertEqual(KnowledgeSnapshot.from_dict(
                 mixed, verified_manifest=True
             ).question_vocabulary_qualification, "unverified")
@@ -2006,7 +2018,7 @@ class LicensingCliTests(unittest.TestCase):
                 target = root / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(b"{}")
-            offline_catalog = SimpleNamespace(root=root, candidates={}, packaged={}, profiles={})
+            offline_catalog = Catalog(root)
             coverage = {"schema_version": "3.0.0", "source_manifest": source_name,
                         "snapshot": coverage_name}
             with patch("license_index.distribution._validate_discovery", return_value=(coverage, ())), \
@@ -2044,7 +2056,7 @@ class LicensingCliTests(unittest.TestCase):
             (licensing / "qualified-snapshot-manifest-v1.json").write_bytes(
                 encode({**manifest, "sha256": sha256(changed_payload).hexdigest()}))
             with self.assertRaisesRegex(DataError, "projected facts differ"):
-                load_knowledge(SimpleNamespace(root=root), policy=None)
+                load_knowledge(Catalog(root), policy=None)
             # Valid labels and claim references cannot conceal changed evidence text.
             changed_limits = json.loads(payload)
             changed_limits["candidates"][0]["facts"]["use_software"][0]["limitations"] = [
@@ -2054,7 +2066,7 @@ class LicensingCliTests(unittest.TestCase):
             (licensing / "qualified-snapshot-manifest-v1.json").write_bytes(
                 encode({**manifest, "sha256": sha256(changed_payload).hexdigest()}))
             with self.assertRaisesRegex(DataError, "projected facts differ"):
-                load_knowledge(SimpleNamespace(root=root), policy=None)
+                load_knowledge(Catalog(root), policy=None)
             (licensing / "qualified-snapshot-v1.json").write_bytes(payload)
             (licensing / "qualified-snapshot-manifest-v1.json").write_bytes(original_manifest)
             (licensing / "qualified-snapshot-v1.json").write_bytes(payload)
@@ -2093,7 +2105,7 @@ class LicensingCliTests(unittest.TestCase):
                         (licensing / "qualified-snapshot-manifest-v1.json").write_bytes(
                             encode({**manifest, digest_key: sha256(poisoned).hexdigest()}))
                     with self.assertRaisesRegex(DataError, "duplicate JSON field"):
-                        load_knowledge(SimpleNamespace(root=root), None)
+                        load_knowledge(Catalog(root), None)
                     target.write_bytes(original)
                     (licensing / "qualified-snapshot-manifest-v1.json").write_bytes(original_manifest)
             with TemporaryDirectory() as rebuilt_directory, ZipFile(rebuilt) as archive:
@@ -2103,7 +2115,7 @@ class LicensingCliTests(unittest.TestCase):
                              "licensing/qualified-snapshot-manifest-v1.json"):
                     self.assertEqual(archive.read(name), (root / name).read_bytes())
                 archive.extractall(rebuilt_directory)
-                extracted = SimpleNamespace(root=Path(rebuilt_directory).resolve())
+                extracted = Catalog(rebuilt_directory)
                 # This reduced BUNDLE_SUPPORT fixture omits current coverage.
                 with self.assertRaisesRegex(DataError, "missing or linked file"):
                     load_knowledge(extracted, policy=None)
@@ -2119,7 +2131,7 @@ class LicensingCliTests(unittest.TestCase):
                         load_knowledge(extracted, policy=None)
                 self.assertEqual(restored.qualification, "archive-observation")
             with patch("license_tools.licensing_cli._answer_actions", return_value=[]):
-                generated, _ = generate_command(SimpleNamespace(root=root), Namespace(
+                generated, _ = generate_command(Catalog(root), Namespace(
                     policy=None, answers=Path("synthetic.json"), json=True,
                     write=False, archive=None))
             original_clauses = (licensing / "clauses/v1.json").read_bytes()
@@ -2131,7 +2143,7 @@ class LicensingCliTests(unittest.TestCase):
             (licensing / "qualified-snapshot-manifest-v1.json").write_bytes(
                 encode(altered_manifest))
             with self.assertRaisesRegex(DataError, "offline frozen catalog revision mismatch"):
-                load_knowledge(SimpleNamespace(root=root), policy=None)
+                load_knowledge(Catalog(root), policy=None)
             (licensing / "clauses/v1.json").write_bytes(original_clauses)
 
             original_definitions = (licensing / "attributes/v1.json").read_bytes()
@@ -2143,7 +2155,7 @@ class LicensingCliTests(unittest.TestCase):
             (licensing / "qualified-snapshot-manifest-v1.json").write_bytes(
                 encode(altered_manifest))
             with self.assertRaisesRegex(DataError, "category questions must cover"):
-                load_knowledge(SimpleNamespace(root=root), policy=None)
+                load_knowledge(Catalog(root), policy=None)
             (licensing / "attributes/v1.json").write_bytes(original_definitions)
             (licensing / "qualified-snapshot-manifest-v1.json").write_bytes(
                 encode(manifest))
@@ -2152,7 +2164,7 @@ class LicensingCliTests(unittest.TestCase):
                 (licensing / "qualified-snapshot-manifest-v1.json").write_bytes(
                     encode(incomplete))
                 with self.assertRaisesRegex(DataError, "offline .* integrity"):
-                    load_knowledge(SimpleNamespace(root=root), policy=None)
+                    load_knowledge(Catalog(root), policy=None)
         self.assertEqual(loaded.qualification, "archive-observation")
         self.assertEqual(loaded.candidates[0].facts["use_software"][0].qualification,
                          "archive-observation")

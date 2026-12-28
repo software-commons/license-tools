@@ -1793,6 +1793,11 @@ class FrameworkTests(unittest.TestCase):
                     (Path(__file__).resolve().parent.parent / "licensing/attributes/v1.json").read_bytes(),
                     "licensing/attribute-bindings/v1.json": stable_header,
                     "licensing/clauses/v1.json": clause_header}
+        from license_index.records import Catalog
+        from test_archive_fixture import link_discovery
+        from tempfile import TemporaryDirectory
+        discovery = self.enterContext(TemporaryDirectory())
+        link_discovery(Path(discovery), entity, export["claims"])
         with patch("license_index.distribution.qualified_export", return_value=export):
             artifacts = licensing_projection_artifacts(
                 None, export["release"], export["claims"], catalog_bytes=catalogs)
@@ -1807,13 +1812,11 @@ class FrameworkTests(unittest.TestCase):
         self.assertEqual(archive_manifest["bindings_sha256"], sha256(stable_header).hexdigest())
         self.assertEqual(archive_manifest["selected_claims_sha256"],
                          sha256(artifacts["licensing/selected-claims-v1.json"]).hexdigest())
-        from tempfile import TemporaryDirectory
-        from types import SimpleNamespace
         from zipfile import ZipFile
         from license_index.distribution import bundle
         from license_tools.licensing_cli import load_knowledge
-        with TemporaryDirectory() as directory, TemporaryDirectory() as extracted:
-            root = Path(directory).resolve()
+        with TemporaryDirectory() as extracted:
+            root = Path(discovery).resolve()
             from test_archive_fixture import archive_fixture
             archive_fixture(artifacts)
             for name, payload in {**catalogs, **artifacts}.items():
@@ -1825,7 +1828,7 @@ class FrameworkTests(unittest.TestCase):
                 target = root / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(b"{}\n")
-            offline = SimpleNamespace(root=root, candidates={}, packaged={}, profiles={})
+            offline = Catalog(root)
             from license_index.coverage_context import COVERAGE, _SCOPE_FIELDS
             predecessor = "registry/coverage/snapshots/prior.json"
             prior = encode({"snapshot": predecessor})
@@ -1854,7 +1857,7 @@ class FrameworkTests(unittest.TestCase):
                 archive.extractall(extracted)
             from license_index.records import decode
             with patch("license_index.licensing_framework.decode", wraps=decode) as parse:
-                restored, _ = load_knowledge(SimpleNamespace(root=Path(extracted).resolve()), None)
+                restored, _ = load_knowledge(Catalog(extracted), None)
             mapping_bytes = mapping_claim["value"].encode("utf-8")
             self.assertEqual(sum(call.args == (mapping_bytes,) for call in parse.call_args_list), 1)
             self.assertEqual(len(restored.candidates), 1)

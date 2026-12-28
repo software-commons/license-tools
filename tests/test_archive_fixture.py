@@ -25,3 +25,26 @@ def archive_fixture(files):
         "claims": [{k: row["claim"][k] for k in ("kind", "id", "revision")} for row in rows],
         "artifacts": [{"path": f"sces/releases/{release}/claims.json", "sha256": sha256(part).hexdigest()}],
     })
+
+
+def link_discovery(root, entity, claims):
+    """Give a synthetic archived license a real, independently checkable ledger link."""
+    from license_index.qualification import _binding_specs, _canonical
+
+    key = "44444444444444448444444444444444"
+    origin = {"kind": "publisher", "identifier": "Fixture-1", "name": entity["name"],
+              "source": "https://example.invalid/fixture"}
+    path = root / "registry" / "candidates" / key[:2] / (key + ".json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(encode({"id": key, "origin": origin, "history": [],
+                             "disposition": "retained", "reason": "Test fixture"}))
+    digest = sha256(_canonical({"candidate_id": key, "origin": origin})).hexdigest()
+    entity["candidate_ids"] = [key]
+    entity["crosswalks"] = [{
+        "origin": origin["source"], "revision": "sha256:" + "b" * 64, "key": origin["identifier"],
+        "claim": {"kind": "claim", "id": "fixture-crosswalk", "revision": 1},
+        "scope": {"discovery-origin": "sha256:" + digest}}]
+    _, (ref, predicate, value, scope) = _binding_specs(entity)
+    claims.append({"claim": {**claims[-1]["claim"], **ref, "predicate": predicate,
+                             "value": value, "scope": scope, "statement": "Synthetic crosswalk."},
+                   "dependencies": []})
