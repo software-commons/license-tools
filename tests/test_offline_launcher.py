@@ -37,6 +37,8 @@ class OfflineLauncherTests(unittest.TestCase):
             report_path = source / "sces/releases" / report["release"] / "qualification.json"
             files["selection/qualification.json"] = _exact_file(report_path)
             files.update(inputs)
+            if report["release"] == "adaptive-license-index-0-2-107-rc2":
+                files["knowledge/cases.json"] = _exact_file(source / "knowledge/cases.json")
             # Preserve the discovery ledger used by the real offline reader.
             for key in catalog.candidates:
                 name = f"registry/candidates/{key[:2]}/{key}.json"
