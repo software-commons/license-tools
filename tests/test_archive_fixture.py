@@ -21,7 +21,20 @@ def archive_fixture(files):
         "repository": "software-commons/license-index", "dataset": "license-index",
         "release": release, "source_commit": manifest["source_commit"], "synthetic": False,
         "outcome": "structure-and-recorded-review-qualified", "policy_sha256": POLICY_DIGEST,
-        "coverage": {"selected": len(rows)},
+        "dataset_version": "0.0.1-test",
+        "policy": "SCES-1.0", "schema_version": "1.0.0", "scope": "Synthetic fixture",
+        "review_kind": "separate-codex-executions", "limitations": ["Fixture only"], "exclusions": [],
+        "research_cutoff": "2026-01-01T00:00:00Z", "evaluated_at": "2026-01-01T00:00:00Z",
+        "selection_sha256": "a" * 64, "inputs_sha256": "b" * 64,
+        "gates": {"A": "structural-pass", "B": "admissibility-pass", "C": "recorded-review-pass",
+                  "D": "recorded-scientific-controls-pass", "E": "artifact-integrity-pass"},
+        "verifications": [
+            {"record": {"kind": "verification", "id": f"fixture-{i}-{phase}", "revision": 1},
+             "phase": phase, "execution": "fixture-" + phase, "result": "supported",
+             "record_sha256": sha256(f"{i}-{phase}".encode()).hexdigest()}
+            for i in range(len(rows)) for phase in ("research", "independent-review")],
+        "coverage": {"selected": len(rows), "registered": len(rows),
+                     "dependencies": max(1, sum(len(row["dependencies"]) for row in rows))},
         "claims": [{k: row["claim"][k] for k in ("kind", "id", "revision")} for row in rows],
         "artifacts": [{"path": f"sces/releases/{release}/claims.json", "sha256": sha256(part).hexdigest()}],
     })

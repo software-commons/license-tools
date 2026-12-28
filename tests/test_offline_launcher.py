@@ -117,6 +117,10 @@ class OfflineLauncherTests(unittest.TestCase):
             discovery.write_bytes(original)
             qualification = extracted / "selection/qualification.json"
             report_bytes = qualification.read_bytes()
+            incomplete = json.loads(report_bytes)
+            del incomplete["verifications"]
+            qualification.write_bytes(json.dumps(incomplete).encode())
+            self.assertIn("qualification report fields", run(*pair, "--json", status=1))
             qualification.unlink()
             self.assertIn("qualification.json", run(*pair, "--json", status=1))
             qualification.write_bytes(report_bytes)
