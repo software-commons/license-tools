@@ -112,6 +112,8 @@ def verify_portable(root, package, pin):
     run(*isolated, "tools", "generate", "--write", "--output", target, "--json", cwd=root, expected=1)
     check(not target.exists(), "unsupported draft was written")
     (unpacked / "catalog.json").write_bytes(b"{}")
+    error = run(*isolated, "tools", "list", "--json", cwd=root, expected=1)
+    check("attachment" in json.loads(error)["error"], "unpinned portable call ignored changed data")
     error = run(*isolated, "tools", "--dataset-sha256", pin, "list", "--json", cwd=root, expected=1)
     check("attachment" in json.loads(error)["error"], "tampered product accepted or wrong error")
     error = run(*isolated, "tools", "validate", "--json", cwd=root, expected=1)

@@ -32,7 +32,7 @@ On Windows activate with `.venv\Scripts\Activate.ps1` in PowerShell. An offline 
 | Data-only ZIP or directory | `license-tools --dataset KNOWLEDGE.zip COMMAND` | A complete package check and explicitly unverified offline observations. |
 | Portable installation | `./license-tools COMMAND` or `.\license-tools.cmd COMMAND` | Bundled engine, adapter, application and observations. The local commands verify the files they use. |
 
-Use `--dataset-sha256 SHA256` before the command to pin the canonical knowledge document. Supply the digest from an independent inventory. It differs from the ZIP checksum. The License Index adapter reconstructs the scoped observations from the attached claims and mappings for `--dataset`, `interpret` and pinned portable calls. Use `validate` to check a portable installation and verify the software separately before running it. A checksum cannot supply independent authority.
+Use `--dataset-sha256 SHA256` before the command to pin the canonical knowledge document. Supply the digest from an independent inventory. It differs from the ZIP checksum. The License Index adapter reconstructs the scoped observations from the attached claims and mappings for `--dataset`, `interpret` and all portable calls on a packaged dataset. Use `validate` to check a portable installation and verify the software separately before running it. A checksum cannot supply independent authority.
 
 The installed `license-index` alias preserves the original command syntax with an explicit data source. The portable distribution includes both launcher names. The source Index launcher is now for maintenance. Historical archives retain their original programs and are replayed with their original versions.
 
