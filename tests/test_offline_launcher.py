@@ -118,6 +118,12 @@ class OfflineLauncherTests(unittest.TestCase):
             qualification = extracted / "selection/qualification.json"
             report_bytes = qualification.read_bytes()
             incomplete = json.loads(report_bytes)
+            if incomplete["release"] == "adaptive-license-index-0-2-107-rc2":
+                del incomplete["verifications"][-2:]
+                self.assertEqual(len(incomplete["verifications"]), 76392)
+                qualification.write_bytes((json.dumps(incomplete, sort_keys=True, ensure_ascii=False,
+                                                       separators=(",", ":")) + "\n").encode())
+                self.assertIn("pinned RC2 report", run(*pair, "--json", status=1))
             del incomplete["verifications"]
             qualification.write_bytes(json.dumps(incomplete).encode())
             self.assertIn("qualification report fields", run(*pair, "--json", status=1))
