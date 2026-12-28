@@ -943,6 +943,8 @@ class LicensingCliTests(unittest.TestCase):
             root = Path(directory).resolve()
             licensing = root / "licensing"
             licensing.mkdir()
+            (root / "selection").mkdir()
+            (root / "selection/qualification.json").write_bytes(b"{}")
             external = Path(outside).resolve() / "snapshot.json"
             external.write_bytes(b"{}\n")
             try:
@@ -1936,7 +1938,6 @@ class LicensingCliTests(unittest.TestCase):
                                  "triggers": ["Source change"]}}, "dependencies": []}])
             entities = encode([entity])
             (licensing / "qualified-snapshot-v1.json").write_bytes(payload)
-            (licensing / "selected-claims-v1.json").write_bytes(claims)
             (licensing / "qualified-entities-v1.json").write_bytes(entities)
             manifest = {
                 "schema_version": "1.0.0", "status": "checked-development-projection",
@@ -1948,7 +1949,15 @@ class LicensingCliTests(unittest.TestCase):
                 "qualified_entities_sha256": sha256(entities).hexdigest(),
                 "clauses_sha256": sha256((licensing / "clauses/v1.json").read_bytes()).hexdigest(),
             }
-            (licensing / "qualified-snapshot-manifest-v1.json").write_bytes(encode(manifest))
+            from test_archive_fixture import archive_fixture
+            files = {"licensing/selected-claims-v1.json": claims,
+                     "licensing/qualified-snapshot-manifest-v1.json": encode(manifest)}
+            archive_fixture(files)
+            (root / "selection").mkdir()
+            for name, raw in files.items():
+                (root / name).write_bytes(raw)
+            claims = files["licensing/selected-claims-v1.json"]
+            manifest = json.loads(files["licensing/qualified-snapshot-manifest-v1.json"])
             loaded, provenance = load_knowledge(SimpleNamespace(root=root), policy=None)
             # A recomputed manifest cannot qualify a new catalog member whose
             # exact claim is missing from the archived selected inventory.
@@ -2057,7 +2066,7 @@ class LicensingCliTests(unittest.TestCase):
                  patch("license_index.distribution.BUNDLE_SUPPORT", {
                      "licensing/attributes/v1.json", "licensing/attribute-bindings/v1.json",
                      "licensing/clauses/v1.json"}):
-                with self.assertRaisesRegex(DataError, "selected claim"):
+                with self.assertRaisesRegex(DataError, "SCES claim identity mismatch"):
                     bundle(offline_catalog, root / "missing-claim.zip")
             (licensing / "selected-claims-v1.json").write_bytes(claims)
             (licensing / "qualified-snapshot-manifest-v1.json").write_bytes(original_manifest)

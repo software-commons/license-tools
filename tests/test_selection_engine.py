@@ -1814,6 +1814,8 @@ class FrameworkTests(unittest.TestCase):
         from license_tools.licensing_cli import load_knowledge
         with TemporaryDirectory() as directory, TemporaryDirectory() as extracted:
             root = Path(directory).resolve()
+            from test_archive_fixture import archive_fixture
+            archive_fixture(artifacts)
             for name, payload in {**catalogs, **artifacts}.items():
                 target = root / name
                 target.parent.mkdir(parents=True, exist_ok=True)

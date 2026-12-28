@@ -34,6 +34,8 @@ class OfflineLauncherTests(unittest.TestCase):
             # Build only a temporary reader fixture from the immutable bytes.
             rows = _read_pinned_claims(report, lambda path: _exact_file(source / path))
             files = licensing_projection_artifacts(catalog, report, rows, catalog_bytes=inputs)
+            report_path = source / "sces/releases" / report["release"] / "qualification.json"
+            files["selection/qualification.json"] = _exact_file(report_path)
             files.update(inputs)
         with TemporaryDirectory() as folder:
             work = Path(folder).resolve()
@@ -102,6 +104,11 @@ class OfflineLauncherTests(unittest.TestCase):
                 self.assertIn("MIT", display)
                 self.assertIn("Apache", display)
             self.assertIn("unknown", run("compare", "MIT", "unknown-invalid-license-id", "--json", status=1))
+            qualification = extracted / "selection/qualification.json"
+            report_bytes = qualification.read_bytes()
+            qualification.unlink()
+            self.assertIn("qualification.json", run(*pair, "--json", status=1))
+            qualification.write_bytes(report_bytes)
             claims = extracted / "licensing/selected-claims-v1.json"
             claims.write_bytes(claims.read_bytes() + b" ")
             self.assertIn("integrity", run(*pair, "--json", status=1))
