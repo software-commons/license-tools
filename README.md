@@ -12,7 +12,7 @@ Use Python 3.11 or newer and Git. Start in a checkout of this application. Prepa
 git clone https://github.com/software-commons/commons-engine.git ../commons-engine
 git -C ../commons-engine checkout --detach 952e8911911aaa45cebe2c49ef5007d22978e91f
 git clone -c core.longpaths=true https://github.com/software-commons/license-index.git ../license-index
-git -C ../license-index checkout --detach 6c8b962ff0a4b8f8f7bfa7f0138c6e8670fe2e55
+git -C ../license-index checkout --detach 3033daa6e6edb54ed4ca6e61ed7bb1dc688dd997
 python -m venv .venv
 . .venv/bin/activate
 python -I -m pip install setuptools==80.9.0 wheel==0.45.1
@@ -32,7 +32,7 @@ On Windows activate with `.venv\Scripts\Activate.ps1` in PowerShell. An offline 
 | Data-only ZIP or directory | `license-tools --dataset KNOWLEDGE.zip COMMAND` | A complete package check and explicitly unverified offline observations. |
 | Portable installation | `./license-tools COMMAND` or `.\license-tools.cmd COMMAND` | Bundled engine, adapter, application and observations. The local commands verify the files they use. |
 
-Use `--dataset-sha256 SHA256` before the command to pin the canonical knowledge document. Supply the digest from an independent inventory. It differs from the ZIP checksum. The License Index adapter reconstructs the scoped observations from the attached claims and mappings for `--dataset`, `interpret` and pinned portable calls. Use `validate` to check a portable installation and verify the software separately before running it. A checksum cannot supply independent authority.
+Use `--dataset-sha256 SHA256` before the command to pin the canonical knowledge document. Supply the digest from an independent inventory. It differs from the ZIP checksum. The License Index adapter reconstructs the scoped observations from the attached claims and mappings for `--dataset`, `interpret` and all portable calls on a packaged dataset. Use `validate` to check a portable installation and verify the software separately before running it. A checksum cannot supply independent authority.
 
 The installed `license-index` alias preserves the original command syntax with an explicit data source. The portable distribution includes both launcher names. The source Index launcher is now for maintenance. Historical archives retain their original programs and are replayed with their original versions.
 
@@ -40,13 +40,13 @@ The installed `license-index` alias preserves the original command syntax with a
 
 Since dev5, the application can display a version choice even when an edition has no corresponding activity findings. A missing finding leaves that point open. The [dev4 snapshot](https://github.com/software-commons/license-tools/tree/6069ecad76216fb40862e3809494d97e025893b9) retains the previous behavior.
 
-The dev6 wheels select Commons Engine 1.2.0 and the Index adapter with policy 1.2.0. The expected canonical knowledge digest is `3a2bbd3dcac6b5b61944228c28f854a23e7b1be32787738f7064c67b73279818`. This pin identifies one development build. Independent approval, selected scope and freshness still govern what can be concluded. For an earlier session keep the matching application, domain adapter, interpreter, data and answers together. The [earlier dev1 combination](https://github.com/software-commons/license-tools/tree/c16760a53c9de196eaa6228f7d03fca99fd2a041) carries its own dependency pins.
+The dev6 wheels select Commons Engine 1.2.0 and the Index adapter with policy 1.2.0. The expected canonical knowledge digest for License Index 0.2.107-rc2 is `e7b43620f248b544651477b8fc2031d766d63ae42ba9a5ba700105d77aa8b346`. This pin identifies one development build. The [previous RC1 setup](https://github.com/software-commons/license-tools/tree/9197a8bafa50cfee235cb9a271fc6e5a1db97103) remains available for historical comparison. Its expired review cannot support current use. Independent approval, selected scope and freshness still govern what can be concluded. For an earlier session keep the matching application, domain adapter, interpreter, data and answers together. The [earlier dev1 combination](https://github.com/software-commons/license-tools/tree/c16760a53c9de196eaa6228f7d03fca99fd2a041) carries its own dependency pins.
 
 The application collects user choices and writes files. The Index performs scoped assessment, draft comparison, expression parsing and notice rendering. Commons Engine determines reachable follow-up questions and resolves filter gaps. The application imports the public names of the two dependencies. Its session subclasses use protected adapter methods at the exact tested revision. Run `scripts/verify.py` after changing any pin. The packaged installation tests also exercise rejection of altered data.
 
 ## Compare and inspect offline
 
-Build `knowledge.zip` with the [Index instructions](https://github.com/software-commons/license-index/blob/6c8b962ff0a4b8f8f7bfa7f0138c6e8670fe2e55/README.md#build-and-check-the-dataset), or use a verified local copy. Use a new output path.
+Build `knowledge.zip` with the [Index instructions](https://github.com/software-commons/license-index/blob/3033daa6e6edb54ed4ca6e61ed7bb1dc688dd997/README.md#build-and-check-the-dataset), or use a verified local copy. Use a new output path.
 
 ```sh
 license-tools --dataset ../knowledge.zip interpret
@@ -74,7 +74,7 @@ Always check the applicable edition, specific work and actual conditions. `--leg
 
 ## Live selection and drafting
 
-For a full checkout, prepare the [pinned validation environment](https://github.com/software-commons/license-index/blob/6c8b962ff0a4b8f8f7bfa7f0138c6e8670fe2e55/README.md#development). Use the policy checkout at `71bd4a3e651253ede1e4506e4db6781043ff4837`. Preserve Git history and the original source files. Use an absolute path if working outside the repositories.
+For a full checkout, prepare the [pinned validation environment](https://github.com/software-commons/license-index/blob/3033daa6e6edb54ed4ca6e61ed7bb1dc688dd997/README.md#development). Use the policy checkout at `71bd4a3e651253ede1e4506e4db6781043ff4837`. Preserve Git history and the original source files. Use an absolute path if working outside the repositories.
 
 ```sh
 license-tools --root ../license-index choose --policy ../policy --save-session answers.json

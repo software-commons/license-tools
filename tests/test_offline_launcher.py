@@ -34,11 +34,21 @@ class OfflineLauncherTests(unittest.TestCase):
             # Build only a temporary reader fixture from the immutable bytes.
             rows = _read_pinned_claims(report, lambda path: _exact_file(source / path))
             files = licensing_projection_artifacts(catalog, report, rows, catalog_bytes=inputs)
+            report_path = source / "sces/releases" / report["release"] / "qualification.json"
+            files["selection/qualification.json"] = _exact_file(report_path)
             files.update(inputs)
+            if report["release"] == "adaptive-license-index-0-2-107-rc2":
+                files["knowledge/cases.json"] = _exact_file(source / "knowledge/cases.json")
+            # Preserve the discovery ledger used by the real offline reader.
+            for key in catalog.candidates:
+                name = f"registry/candidates/{key[:2]}/{key}.json"
+                files[name] = _exact_file(source / name)
         with TemporaryDirectory() as folder:
             work = Path(folder).resolve()
             extracted = work / "offline copy"
-            # Only the runtime, schema files and observation inputs are needed.
+            # The installed suite has its own launchers. Keep its executable
+            # files separate from the code-free Index observation fixture.
+            data_root = extracted / "observations"
             # No policy, Git history, source checkout or signed status travels.
             with ZipFile(work / "fixture.zip", "x") as z:
                 packages = {"tools/" + path.relative_to(source / "tools").as_posix()
@@ -47,8 +57,10 @@ class OfflineLauncherTests(unittest.TestCase):
                 for name in sorted(BUNDLE_SUPPORT | packages):
                     if name.startswith(("tools/", "schemas/")) or name in ("license-index", "license-index.cmd"):
                         z.write(source / name, name)
+                        if name.startswith("schemas/"):
+                            z.write(source / name, "observations/" + name)
                 for name, data in files.items():
-                    z.writestr(name, data)
+                    z.writestr("observations/" + name, data)
             with ZipFile(work / "fixture.zip") as z:
                 z.extractall(extracted)
             entry = extracted / ("license-index.cmd" if os.name == "nt" else "license-index")
@@ -57,7 +69,8 @@ class OfflineLauncherTests(unittest.TestCase):
             (work / "tools.py").write_text("raise RuntimeError('unexpected import')\n", encoding="ascii")
 
             def run(*arguments, stdin=b"", status=0):
-                result = subprocess.run([str(entry), *arguments], input=stdin, capture_output=True,
+                location = [] if "--root" in arguments else ["--root", str(data_root)]
+                result = subprocess.run([str(entry), *location, *arguments], input=stdin, capture_output=True,
                                         cwd=work, env=env, timeout=90)
                 self.assertEqual(result.returncode, status, (arguments, result.stderr[-800:]))
                 if status:
@@ -102,6 +115,28 @@ class OfflineLauncherTests(unittest.TestCase):
                 self.assertIn("MIT", display)
                 self.assertIn("Apache", display)
             self.assertIn("unknown", run("compare", "MIT", "unknown-invalid-license-id", "--json", status=1))
-            claims = extracted / "licensing/selected-claims-v1.json"
+            entities = json.loads(files["licensing/qualified-entities-v1.json"])
+            key = next(key for entity in entities for key in entity["candidate_ids"])
+            discovery = data_root / "registry/candidates" / key[:2] / (key + ".json")
+            original = discovery.read_bytes()
+            discovery.unlink()
+            self.assertIn("archived discovery candidate", run(*pair, "--json", status=1))
+            discovery.write_bytes(original)
+            qualification = data_root / "selection/qualification.json"
+            report_bytes = qualification.read_bytes()
+            incomplete = json.loads(report_bytes)
+            if incomplete["release"] == "adaptive-license-index-0-2-107-rc2":
+                del incomplete["verifications"][-2:]
+                self.assertEqual(len(incomplete["verifications"]), 76392)
+                qualification.write_bytes((json.dumps(incomplete, sort_keys=True, ensure_ascii=False,
+                                                       separators=(",", ":")) + "\n").encode())
+                self.assertIn("pinned RC2 report", run(*pair, "--json", status=1))
+            del incomplete["verifications"]
+            qualification.write_bytes(json.dumps(incomplete).encode())
+            self.assertIn("qualification report fields", run(*pair, "--json", status=1))
+            qualification.unlink()
+            self.assertIn("qualification.json", run(*pair, "--json", status=1))
+            qualification.write_bytes(report_bytes)
+            claims = data_root / "licensing/selected-claims-v1.json"
             claims.write_bytes(claims.read_bytes() + b" ")
             self.assertIn("integrity", run(*pair, "--json", status=1))

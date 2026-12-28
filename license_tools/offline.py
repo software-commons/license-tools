@@ -112,10 +112,8 @@ def dispatch(args, execute):
         if package.is_dir():
             validate_build_destination(package, args.output)
         return assemble(package, args.output, args.dataset_sha256), None
-    # Legacy portable commands read their usual checked files. A request for
-    # verification or a pin always consumes the same frozen bytes we replay.
-    if args.dataset is None and args.dataset_sha256 is None and args.command != "validate":
-        return execute(Catalog(package), args)
+    # The portable application supplies its own launchers. Replay just the
+    # verified data attachments, even when the caller omitted a digest.
     engine, payload = Engine.open_product(package, sha256=args.dataset_sha256)
     if args.command == "validate":
         from license_index.index import validate_product
