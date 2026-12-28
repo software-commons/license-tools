@@ -37,6 +37,10 @@ class OfflineLauncherTests(unittest.TestCase):
             report_path = source / "sces/releases" / report["release"] / "qualification.json"
             files["selection/qualification.json"] = _exact_file(report_path)
             files.update(inputs)
+            # Preserve the discovery ledger used by the real offline reader.
+            for key in catalog.candidates:
+                name = f"registry/candidates/{key[:2]}/{key}.json"
+                files[name] = _exact_file(source / name)
         with TemporaryDirectory() as folder:
             work = Path(folder).resolve()
             extracted = work / "offline copy"
@@ -104,6 +108,13 @@ class OfflineLauncherTests(unittest.TestCase):
                 self.assertIn("MIT", display)
                 self.assertIn("Apache", display)
             self.assertIn("unknown", run("compare", "MIT", "unknown-invalid-license-id", "--json", status=1))
+            entities = json.loads(files["licensing/qualified-entities-v1.json"])
+            key = next(key for entity in entities for key in entity["candidate_ids"])
+            discovery = extracted / "registry/candidates" / key[:2] / (key + ".json")
+            original = discovery.read_bytes()
+            discovery.unlink()
+            self.assertIn("archived discovery candidate", run(*pair, "--json", status=1))
+            discovery.write_bytes(original)
             qualification = extracted / "selection/qualification.json"
             report_bytes = qualification.read_bytes()
             qualification.unlink()
