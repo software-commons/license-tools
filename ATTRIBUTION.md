@@ -5,12 +5,17 @@ for original work that contributors own and are authorized to license.
 
 [Apache-2.0](LICENSE) covers the original application code, launchers,
 scripts and tests. Preserve the [project notice](NOTICE) and the matching
-[launcher notice](license_tools/launchers/NOTICE) crediting License Index.
-Original documentation and data in this source tree, including the
-original portions of the [manuals](docs/), use [CC BY 4.0](DATA-LICENSE).
+launcher notice crediting License Index. Original documentation and
+data, including original portions of the manuals, use [CC BY 4.0](DATA-LICENSE).
 
-The software package retains its Apache license. Keep component notices
-with portable copies, including the separate terms for Commons Engine.
+In the source tree, find the manuals in `docs/` and the launcher notice
+in `license_tools/launchers/NOTICE`. In a portable copy, find them in
+`tools/license_tools/manual/` and `tools/license_tools/launchers/NOTICE`.
+
+The wheel carries both licenses for their respective components.
+In portable copies, keep these files with the application and manuals in
+`tools/license_tools/` and preserve the separate Apache license and notice
+in `tools/commons_engine/`. The root `LICENSE` travels with the Index data.
 Publisher texts, imported datasets and user files retain their own terms.
 Selecting or generating a license does not confer rights in those works.
 

@@ -15,6 +15,8 @@ from license_index.distribution import (
 from license_index.product import observation_catalog, open_interpreter, open_product
 from license_index.records import VERSION, require
 
+from . import VERSION as APPLICATION_VERSION
+
 HERE = Path(__file__).resolve().parent
 LAUNCH = HERE / "launchers"
 ENGINE_FILES = ("__init__", "__main__", "adaptive", "algorithms", "definitions", "expressions", "package", "runtime")
@@ -31,10 +33,22 @@ def _program():
     for name in sorted(BUNDLE_SUPPORT):
         if name.startswith("tools/") and name != "tools/run_isolated.py":
             program[name] = (adapter / Path(name).name).read_bytes()
+    engine = Path(commons_engine.__file__).resolve().parent
     for name in ENGINE_FILES:
-        program[f"tools/commons_engine/{name}.py"] = Path(commons_engine.__file__).with_name(name + ".py").read_bytes()
+        program[f"tools/commons_engine/{name}.py"] = (engine / (name + ".py")).read_bytes()
     for name in APPLICATION_FILES:
         program[f"tools/license_tools/{name}.py"] = (HERE / (name + ".py")).read_bytes()
+    # Only use the imported components' own files. The data attachment
+    # LICENSE belongs to the Index and stays byte-for-byte at the root.
+    if adapter == HERE.parent:  # Isolated source installation or extracted application.
+        app_terms, engine_terms = HERE, engine
+    else:
+        app_terms = HERE.parent / f"software_commons_license_tools-{APPLICATION_VERSION}.dist-info/licenses"
+        engine_terms = engine.parent / f"software_commons_engine-{commons_engine.VERSION}.dist-info/licenses"
+    for name in ("ATTRIBUTION.md", "DATA-LICENSE", "LICENSE", "NOTICE"):
+        program["tools/license_tools/" + name] = (app_terms / name).read_bytes()
+    for name in ("LICENSE", "NOTICE"):
+        program["tools/commons_engine/" + name] = (engine_terms / name).read_bytes()
     for name in LAUNCHERS:
         program["tools/license_tools/launchers/" + name] = (LAUNCH / name).read_bytes()
     for name in MANUALS:

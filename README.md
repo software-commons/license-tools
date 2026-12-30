@@ -99,4 +99,8 @@ Use [the CI workflow](.github/workflows/application.yml) for two independent whe
 
 ## Contributions and rights
 
-Submit application and session changes here with integration tests. Submit knowledge corrections upstream through the evidence process. A new engine primitive belongs in Commons Engine. Review the [API and maintenance guide](docs/DEVELOPMENT.md) before changing dependencies, session formats or release behavior. Preserve the [notice](NOTICE) and [Apache License 2.0](LICENSE). Separately supplied datasets and publisher texts retain their own provenance, permissions and limitations.
+Submit application and session changes here with integration tests. Submit knowledge corrections upstream through the evidence process. A new engine primitive belongs in Commons Engine. Review the [API and maintenance guide](docs/DEVELOPMENT.md) before changing dependencies, session formats or release behavior.
+
+Credit **Software Commons License Tools contributors** and preserve individual and upstream credits. [Apache License 2.0](LICENSE) covers the original code and tests. [CC BY 4.0](DATA-LICENSE) covers the original manuals and data. The wheel includes both licenses, the [notice](NOTICE) and the [attribution guide](ATTRIBUTION.md). Apply each license to its own material.
+
+In portable copies, keep these files under `tools/license_tools/` and the Commons Engine license and notice under `tools/commons_engine/`. Keep the launcher notice and the Index license at the archive root. Separately supplied datasets and publisher texts retain their own provenance, permissions and limitations.
