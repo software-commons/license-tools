@@ -2,7 +2,7 @@
 
 Search a license catalog, compare editions, interview project contributors about their requirements, prepare a draft or install a verified copy of a license. The tools run locally in a terminal and expose the same workflows as Python classes.
 
-**Development build 1.0.0.dev6.** This repository contains the application. The [License Index](https://github.com/software-commons/license-index) owns the observations, text references, evidence, questions, terms and composition rules. [Commons Engine](https://github.com/software-commons/commons-engine) supplies the common interpreter. The [exact source revisions](docs/revisions.json) identify the combination tested here. Each repository has its own release process.
+**Development build 1.0.0.dev6.** See the [exact source revisions](docs/revisions.json) for the tested combination and the [Software Commons knowledge architecture](https://github.com/software-commons/.github/blob/main/docs/KNOWLEDGE_ARCHITECTURE.md) for project scope.
 
 ## Install
 
@@ -42,7 +42,7 @@ Since dev5, the application can display a version choice even when an edition ha
 
 The dev6 wheels select Commons Engine 1.2.0 and the Index adapter with policy 1.2.0. The expected canonical knowledge digest for License Index 0.2.107-rc2 is `e7b43620f248b544651477b8fc2031d766d63ae42ba9a5ba700105d77aa8b346`. This pin identifies one development build. The [previous RC1 setup](https://github.com/software-commons/license-tools/tree/9197a8bafa50cfee235cb9a271fc6e5a1db97103) remains available for historical comparison. Its expired review cannot support current use. Independent approval, selected scope and freshness still govern what can be concluded. For an earlier session keep the matching application, domain adapter, interpreter, data and answers together. The [earlier dev1 combination](https://github.com/software-commons/license-tools/tree/c16760a53c9de196eaa6228f7d03fca99fd2a041) carries its own dependency pins.
 
-The application collects user choices and writes files. The Index performs scoped assessment, draft comparison, expression parsing and notice rendering. Commons Engine determines reachable follow-up questions and resolves filter gaps. The application imports the public names of the two dependencies. Its session subclasses use protected adapter methods at the exact tested revision. Run `scripts/verify.py` after changing any pin. The packaged installation tests also exercise rejection of altered data.
+The application collects user choices and writes files. It imports the public names of the two dependencies. Its session subclasses use protected adapter methods at the exact tested revision. Run `scripts/verify.py` after changing any pin. The packaged installation tests also exercise rejection of altered data.
 
 ## Compare and inspect offline
 
