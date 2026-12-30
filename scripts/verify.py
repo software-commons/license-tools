@@ -40,9 +40,13 @@ def assemble(index, engine, destination, pins):
     for path in git(engine, "ls-tree", "-r", "--name-only", ref, "--", "commons_engine").decode().splitlines():
         if re.fullmatch(r"commons_engine/[a-zA-Z0-9_]+\.py", path):
             (engine_path / Path(path).name).write_bytes(git(engine, "show", f"{ref}:{path}"))
+    for name in ("LICENSE", "NOTICE"):
+        (engine_path / name).write_bytes(git(engine, "show", f"{ref}:{name}"))
     source = SUITE / "license_tools"
     shutil.copytree(source, code / "license_tools", ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(SUITE / "docs", code / "license_tools/manual")
+    for name in ("ATTRIBUTION.md", "DATA-LICENSE", "LICENSE", "NOTICE"):
+        shutil.copyfile(SUITE / name, code / "license_tools" / name)
     for name in ("license-index", "license-index.cmd", "run_isolated.py"):
         target = code if name.endswith(".py") else destination
         shutil.copyfile(source / "launchers" / name, target / name)

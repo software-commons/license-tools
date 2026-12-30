@@ -10,6 +10,7 @@ import sys
 
 from commons_engine import DataError as InterpretationError
 
+from . import VERSION as APPLICATION_VERSION
 from .li_install import (
     LGPL_V3_IDS, LGPL_V3_SUPPLEMENT, InstallError, parse_expression, render, verify_gplv3_companion, write_license,
 )
@@ -22,7 +23,7 @@ from license_index import index as maintainer
 
 def parser(prog="license-index"):
     cli = argparse.ArgumentParser(prog=prog, description=__doc__)
-    version = "1.0.0.dev6" if prog == "license-tools" else VERSION
+    version = APPLICATION_VERSION if prog == "license-tools" else VERSION
     cli.add_argument("--version", action="version", version=f"%(prog)s {version}")
     cli.add_argument("--json", action="store_true", help="return structured JSON")
     location = cli.add_mutually_exclusive_group()

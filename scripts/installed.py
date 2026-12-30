@@ -12,6 +12,16 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 from commons_engine import Engine
+from license_tools.offline import _program
+
+SUITE = Path(__file__).resolve().parents[1]
+LICENSE_FILES = {
+    "engine": ["LICENSE", "NOTICE"],
+    "license-index": ["LICENSE"],
+    "license-tools": ["ATTRIBUTION.md", "DATA-LICENSE", "LICENSE", "NOTICE"],
+}
+# Exact NOTICE in the Commons Engine revision recorded in docs/revisions.json.
+ENGINE_NOTICE = "46adfffaeb58617c27e0668f779c3533c336a5219d97dbaddb62f07625fd2846"
 
 
 def check(condition, reason):
@@ -23,25 +33,38 @@ def inventory(directory):
     return {p.name: sha256(p.read_bytes()).hexdigest() for p in sorted(directory.glob("*.whl"))}
 
 
+def verify_text(component, name, raw):
+    if component == "engine" and name == "NOTICE":
+        check(sha256(raw).hexdigest() == ENGINE_NOTICE, "Commons Engine notice differs from the pinned revision")
+    else:
+        check(raw.strip() and raw == (SUITE / name).read_bytes(), (component, "unexpected text", name))
+
+
+def verify_portable_notices(read):
+    for component, path in (("license-tools", "tools/license_tools/"), ("engine", "tools/commons_engine/")):
+        for name in LICENSE_FILES[component]:
+            verify_text(component, name, read(path + name))
+    for name in ("NOTICE", "tools/license_tools/launchers/NOTICE"):
+        verify_text("license-tools", "NOTICE", read(name))
+
+
 def verify_notices(directory, component, edition):
     """Explicitly check license files on case-sensitive and case-insensitive builders."""
     prefix = "software_commons_" + component.replace("-", "_") + "-" + edition
     info = prefix + ".dist-info/"
-    expected = ["LICENSE"] if component == "license-index" else ["LICENSE", "NOTICE"]
-    root = Path(__file__).resolve().parents[1]
+    expected = LICENSE_FILES[component]
     with ZipFile(directory / (prefix + "-py3-none-any.whl")) as wheel:
         metadata = BytesParser().parsebytes(wheel.read(info + "METADATA"))
         files = [name.removeprefix(info + "licenses/") for name in wheel.namelist()
                  if name.startswith(info + "licenses/")]
         check(sorted(files) == sorted(metadata.get_all("License-File", [])) == expected,
               (component, "unexpected license files", files))
-        check(wheel.read(info + "licenses/LICENSE") == (root / "LICENSE").read_bytes(),
-              (component, "license differs from the reviewed Apache-2.0 text"))
-        if "NOTICE" in expected:
-            notice = wheel.read(info + "licenses/NOTICE")
-            check(notice.strip(), (component, "empty notice"))
-            if component == "license-tools":
-                check(notice == (root / "NOTICE").read_bytes(), "application notice changed")
+        for name in expected:
+            verify_text(component, name, wheel.read(info + "licenses/" + name))
+        if component == "license-tools":
+            check(metadata.get_all("License-Expression") == ["Apache-2.0 AND CC-BY-4.0"],
+                  "application license expression differs from component terms")
+            verify_text(component, "NOTICE", wheel.read("license_tools/launchers/NOTICE"))
 
 
 def run(*args, cwd, expected=0):
@@ -77,7 +100,9 @@ def verify_portable(root, package, pin):
     with ZipFile(root / "first.zip") as archive:
         check(archive.getinfo("license-tools").external_attr >> 16 == 0o100755, "launcher mode")
         check("tools/license_tools/manual/CLI.md" in archive.namelist(), "missing offline guide")
-        references = Path(__file__).resolve().parents[1] / "docs/revisions.json"
+        verify_portable_notices(archive.read)
+        verify_text("license-index", "LICENSE", archive.read("LICENSE"))
+        references = SUITE / "docs/revisions.json"
         check(archive.read("tools/license_tools/manual/revisions.json") == references.read_bytes(),
               "portable dependency pins differ from source")
         archive.extractall(unpacked)
@@ -136,6 +161,7 @@ def main():
                                ("license-tools", "1.0.0.dev6")):
         check(version("software-commons-" + component) == edition, f"wrong installed edition of {component}")
         verify_notices(args.wheels[0], component, edition)
+    verify_portable_notices(_program().__getitem__)
     with TemporaryDirectory(prefix="licensed-") as temp:
         root = Path(temp).resolve()
         (root / "license_tools.py").write_text("raise RuntimeError('shadow import')\n", encoding="ascii")
