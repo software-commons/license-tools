@@ -84,7 +84,7 @@ def interpret(path, args):
         require(args.input is None, "choose an operation before supplying input")
         return engine.describe()
     raw = (sys.stdin.buffer.read(4_194_305) if args.input == "-"
-           else (args.input or "{}").encode("utf-8"))
+           else ("{}" if args.input is None else args.input).encode("utf-8"))
     require(len(raw) <= 4_194_304, "operation input exceeds four MiB")
     inputs = parse(raw)
     require(type(inputs) is dict, "operation input must be a JSON object")

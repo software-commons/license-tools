@@ -77,6 +77,22 @@ class KnowledgeTests(unittest.TestCase):
         self.assertEqual(before, self.invoke(self.first, *args))
         self.assertEqual(before["identity"]["sha256"], sha256(encode(example())).hexdigest())
 
+    def test_omitted_input_defaults_to_an_object_but_empty_input_is_invalid_json(self):
+        doc = example()
+        doc["requires"].append("filter")
+        doc["rules"]["operations"]["all"] = {
+            "kind": "filter", "inputs": {}, "expression": {"const": True},
+            "evidence": ["fixture"], "explanation": "Select every example.",
+        }
+        self.first.write_bytes(package_bytes(doc))
+        expected = Engine.open(self.first).run("all")
+        self.assertEqual(self.invoke(self.first, "interpret", "all"), expected)
+        self.assertEqual(self.invoke(self.first, "interpret", "all", "--input", "{}"), expected)
+        for raw in ("", " "):
+            with self.subTest(raw=raw):
+                error = self.invoke(self.first, "interpret", "all", "--input", raw, status=1)
+                self.assertIn("JSON", error["error"])
+
     def test_integrity_and_domain_are_checked_before_use(self):
         other = Engine.open(self.next).identity["sha256"]
         self.assertIn("digest", self.invoke(self.first, "--dataset-sha256", other, "interpret", status=1)["error"])
