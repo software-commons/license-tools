@@ -53,6 +53,19 @@ class OptionTests(unittest.TestCase):
         self.refused(parser, ["choose", "--compare", "A", "B", "--compare-requirement"])
         self.assertEqual(parser.parse_args(["choose", "--candidates"]).candidates, "")
 
+    def test_usage_errors_do_not_echo_values(self):
+        marker = "private-example"
+        for entry in ("license-index", "license-tools"):
+            parser = index.parser(entry)
+            for argv in (["--roo", marker, "list"], ["--dataset-sha2=" + marker, "list"],
+                         ["choose", "--ans=" + marker], ["generate", "--cont", marker],
+                         ["generate", "--unknown=" + marker], ["validate", "--pol", marker],
+                         ["choose", "--answers", marker, "--answers", marker]):
+                with self.subTest(entry=entry, command=argv[0]):
+                    error = self.refused(parser, argv)
+                    self.assertIn("usage:", error)
+                    self.assertNotIn(marker, error)
+
     def test_exact_names(self):
         parser = index.parser()
         for argv in (["--roo=a", "list"], ["choose", "--also=A"], ["choose", "--topics"],

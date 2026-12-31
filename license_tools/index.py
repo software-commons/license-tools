@@ -6,6 +6,7 @@ import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import sys
 
 from commons_engine import DataError as InterpretationError
@@ -41,6 +42,17 @@ class _Parser(argparse.ArgumentParser):
         # actions retain their normal behavior, including --json at both levels.
         self.register("action", None, _StoreOnce)
         self.register("action", "store", _StoreOnce)
+
+    def error(self, message):
+        # argparse may include paths, answers or entire inline contexts in errors.
+        # Retain only diagnostics consisting of option names and fixed text.
+        if not re.fullmatch(
+            r"argument --[a-z][a-z0-9-]*: (?:supply this option only once|"
+            r"not allowed with argument --[a-z][a-z0-9-]*|expected one argument)",
+            message,
+        ):
+            message = "invalid command arguments (use --help for full option names)"
+        super().error(message)
 
     def parse_known_args(self, args=None, namespace=None):
         if namespace is None:
