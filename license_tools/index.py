@@ -6,6 +6,7 @@ import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import sys
 
 from commons_engine import DataError as InterpretationError
@@ -21,8 +22,58 @@ from license_index.records import DataError, ROOT, VERSION, encode, is_installat
 from license_index import index as maintainer
 
 
+class _StoreOnce(argparse.Action):
+    """A later input must never replace a supplied path, digest or other value."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        if option_string is not None:
+            if self.dest in namespace._value_options:
+                raise argparse.ArgumentError(self, "supply this option only once")
+            namespace._value_options.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
+class _Parser(argparse.ArgumentParser):
+    """Apply the same parsing rules to every command, including inherited ones."""
+
+    def __init__(self, **kwargs):
+        super().__init__(allow_abbrev=False, **kwargs)
+        # Groups share the registry. Explicit append, Boolean and constant
+        # actions retain their normal behavior, including --json at both levels.
+        self.register("action", None, _StoreOnce)
+        self.register("action", "store", _StoreOnce)
+
+    def error(self, message):
+        # argparse may include paths, answers or entire inline contexts in errors.
+        # Retain only diagnostics consisting of option names and fixed text.
+        if not re.fullmatch(
+            r"argument --[a-z][a-z0-9-]*: (?:supply this option only once|"
+            r"not allowed with argument --[a-z][a-z0-9-]*|expected one argument)",
+            message,
+        ):
+            message = "invalid command arguments (use --help for full option names)"
+        super().error(message)
+
+    def parse_known_args(self, args=None, namespace=None):
+        if namespace is None:
+            namespace = argparse.Namespace()
+        absent = object()
+        previous = vars(namespace).get("_value_options", absent)
+        namespace._value_options = set()
+        try:
+            return super().parse_known_args(args, namespace)
+        finally:
+            if previous is absent:
+                del namespace._value_options
+            else:
+                namespace._value_options = previous
+
+
 def parser(prog="license-index"):
-    cli = argparse.ArgumentParser(prog=prog, description=__doc__)
+    cli = _Parser(prog=prog, description=__doc__, epilog=(
+        "Spell out long options. Supply each value option once, except for "
+        "--also on compare, --assess on choose and --also-answers on choose or generate."
+    ))
     version = APPLICATION_VERSION if prog == "license-tools" else VERSION
     cli.add_argument("--version", action="version", version=f"%(prog)s {version}")
     cli.add_argument("--json", action="store_true", help="return structured JSON")
