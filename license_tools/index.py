@@ -337,10 +337,12 @@ def main(argv=None, *, prog="license-index"):
         return 0
     except (DataError, InterpretationError, InstallError, ClauseError, GenerationError, OSError, UnicodeError,
             KeyError, TypeError, json.JSONDecodeError, EOFError) as error:
+        # A duplicate JSON key can contain a lone surrogate before validation.
+        detail = str(error).encode("utf-8", "backslashreplace").decode("utf-8")
         if args.json:
-            sys.stderr.buffer.write(encode({"error": str(error)}))
+            sys.stderr.buffer.write(encode({"error": detail}))
         else:
-            message = f"{prog}: {error}"
+            message = f"{prog}: {detail}"
             if args.command in {"choose", "generate", "compare"}:
                 from .licensing_cli import _terminal_safe_text
                 message = _terminal_safe_text(message)

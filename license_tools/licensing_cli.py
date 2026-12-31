@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from hashlib import sha256
 import json
+from math import isfinite
 from copy import copy
 from pathlib import Path
 import re
@@ -40,6 +41,30 @@ from .selection_engine import SelectionSession, _is_generation_session
 _DEFAULT_OPTION_LABELS = DEFAULT_DECISION_LABELS
 
 
+def _check_json_values(value):
+    """Reject non-finite numbers and lone surrogates, even in ignored fields."""
+    if isinstance(value, dict):
+        for key, child in value.items():
+            key.encode("utf-8")
+            _check_json_values(child)
+    elif isinstance(value, list):
+        for child in value:
+            _check_json_values(child)
+    elif isinstance(value, str):
+        value.encode("utf-8")
+    elif isinstance(value, float):
+        require(isfinite(value), "non-finite JSON number")
+
+
+def _session_json(source):
+    try:
+        data = _licensing_json(source)
+        _check_json_values(data)
+    except (UnicodeError, RecursionError) as error:
+        raise DataError(f"invalid session JSON: {error}") from error
+    return data
+
+
 def _answer_actions(path):
     if path is None:
         return []
@@ -47,7 +72,8 @@ def _answer_actions(path):
     try:
         data = json.loads(raw, parse_float=_exact_json_float,
                           object_pairs_hook=unique_fields)
-    except (ValueError, UnicodeError, InvalidOperation) as error:
+        _check_json_values(data)
+    except (ValueError, UnicodeError, InvalidOperation, OverflowError, RecursionError) as error:
         raise DataError(f"invalid answers JSON: {error}") from error
     if isinstance(data, list):
         return data
@@ -5335,7 +5361,7 @@ def _choose_request(catalog, args, knowledge, *, actions=None):
     snapshot, provenance = knowledge()
     if resume is not None:
         try:
-            saved = _licensing_json(resume)
+            saved = _session_json(resume)
         except OSError as error:
             raise DataError(f"cannot read Choose session: {error}") from error
         session = SelectionSession.from_checkpoint(snapshot, saved)
@@ -5876,7 +5902,8 @@ def _select_generation_scope(library, *, revising=False):
 def _generation_context(raw):
     try:
         context = json.loads(raw, object_pairs_hook=unique_fields)
-    except (TypeError, ValueError) as error:
+        _check_json_values(context)
+    except (TypeError, ValueError, RecursionError) as error:
         raise DataError("--context must be a JSON object of exact scope values") from error
     require(isinstance(context, dict), "--context must be a JSON object of exact scope values")
     return context
@@ -7661,7 +7688,7 @@ def generate_command(catalog, args, *, observations=None):
     selection = None
     if saved is not None:
         source = sys.stdin.buffer.read() if str(saved) == "-" else saved
-        selection = SelectionSession.from_saved(snapshot, _licensing_json(source))
+        selection = SelectionSession.from_saved(snapshot, _session_json(source))
     if not more:
         with _terminal_evidence(lambda: snapshot):
             return _generate_with_knowledge(catalog, args, snapshot, provenance, selection)
@@ -7794,7 +7821,7 @@ def _generate_with_knowledge(catalog, args, snapshot, provenance, selection, *, 
     if resume is not None:
         require(context_option is None, "resume the saved scope first, then use revise_context")
         try:
-            saved = _licensing_json(resume)
+            saved = _session_json(resume)
         except OSError as error:
             raise DataError(f"cannot read generation session: {error}") from error
         session = GenerationSession.from_checkpoint(snapshot, library, saved, category_prompts=prompts)
