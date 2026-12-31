@@ -20,6 +20,12 @@ from license_index.licensing_framework import DEFAULT_DECISION_LABELS, Knowledge
 from license_index.records import require
 
 
+def _is_generation_session(value):
+    """Reserve the Generate session family, including unsupported editions."""
+    kind = value.get("kind") if isinstance(value, dict) else None
+    return isinstance(kind, str) and kind.startswith("generation-session-")
+
+
 class SelectionSession(Assessment):
     """Mutable interview, previews, revisions and session replay."""
 
@@ -58,14 +64,16 @@ class SelectionSession(Assessment):
     @classmethod
     def from_saved(cls, snapshot: KnowledgeSnapshot, saved: Mapping):
         """Restore active and inactive decisions from a validated saved result."""
+        require(not _is_generation_session(saved), "expected Choose inputs, received a Generate session")
         require(isinstance(saved, dict) and saved.get("knowledge_revision") == snapshot.revision,
                 "saved selection knowledge revision differs from the current snapshot")
+        require("source_commit" not in saved or saved["source_commit"] == snapshot.source_commit,
+                "saved selection source commit differs from the current snapshot")
         if "selection_session" in saved:
             require(saved["selection_session"] == "1.0.0"
                     and saved.keys() == {"selection_session", "knowledge_revision", "source_commit",
-                                         "answers", "inactive_answers", "applicability_skips"}
-                    and saved["source_commit"] == snapshot.source_commit,
-                    "invalid Choose session or mismatched source commit")
+                                         "answers", "inactive_answers", "applicability_skips"},
+                    "invalid Choose session")
         active = saved.get("answers")
         inactive = saved.get("inactive_answers", [])
         skips = saved.get("applicability_skips", [])

@@ -35,7 +35,7 @@ from license_index.knowledge import (
     load_knowledge,
 )
 
-from .selection_engine import SelectionSession
+from .selection_engine import SelectionSession, _is_generation_session
 
 _DEFAULT_OPTION_LABELS = DEFAULT_DECISION_LABELS
 
@@ -51,15 +51,31 @@ def _answer_actions(path):
         raise DataError(f"invalid answers JSON: {error}") from error
     if isinstance(data, list):
         return data
-    if (isinstance(data, dict) and data.get("kind") == "generation-session-v1"
-            and isinstance(data.get("answers"), dict)):
+    if _is_generation_session(data):
         raise DataError("saved Generate session supplied as answers. Use generate --resume FILE "
-                        "to reopen it, or pass an action list to --answers.")
+                        "with its matching version, or pass an action list to --answers.")
     require(isinstance(data, dict) and isinstance(data.get("answers"), list),
             "answers must be a list or an object with an answers list")
-    if "inactive_answers" in data or "applicability_skips" in data:
+    # A damaged checkpoint must never fall back to a new list of actions.
+    if data.keys() & {"selection_session", "inactive_answers", "applicability_skips"}:
         return [{"action": "restore_selection", "state": data}]
+    if data.keys() & {"knowledge_revision", "source_commit"}:
+        # Batch requests are parsed before the shared snapshot is loaded.
+        return data
     return data["answers"]
+
+
+def _actions_for_snapshot(path, actions, snapshot):
+    """Check any supplied pins before replaying a plain action list."""
+    if actions is None:
+        actions = _answer_actions(path)
+    if isinstance(actions, dict):
+        require("knowledge_revision" not in actions or actions["knowledge_revision"] == snapshot.revision,
+                "answer file knowledge revision differs from the current snapshot")
+        require("source_commit" not in actions or actions["source_commit"] == snapshot.source_commit,
+                "answer file source commit differs from the current snapshot")
+        return actions["answers"]
+    return actions
 
 
 def _batch_answers(paths, label):
@@ -5373,7 +5389,7 @@ def _choose_request(catalog, args, knowledge, *, actions=None):
         lines.append("Add --attribute ID to inspect a listed question, its evidence and limits.")
         lines.extend(_text_option_lines(profile))
         return profile, "\n".join(lines)
-    for action in (_answer_actions(args.answers) if actions is None else actions):
+    for action in _actions_for_snapshot(args.answers, actions, snapshot):
         require(isinstance(action, dict), "answer action must be an object")
         operation = action.get("action", "answer")
         attribute_id = action.get("attribute_id")
@@ -7790,8 +7806,10 @@ def _generate_with_knowledge(catalog, args, snapshot, provenance, selection, *, 
         context = None
     if resume is None:
         session = GenerationSession(snapshot, library, context=context, category_prompts=prompts)
-    for action in (_answer_actions(args.answers) if actions is None else actions):
+    for action in _actions_for_snapshot(args.answers, actions, snapshot):
         require(isinstance(action, dict), "answer action must be an object")
+        require(action.get("action") != "restore_selection",
+                "use generate --from-choose FILE to review a saved Choose session")
         question_id = _generation_action_value(action, "question_id", "attribute_id")
         operation = action.get("action", "answer")
         if operation == "revise_context":

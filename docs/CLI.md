@@ -15,6 +15,12 @@ Compare the ZIP and software digests to a trusted external inventory before exec
 
 ## Choosing and resuming
 
+For Choose and Generate, `--answers` accepts a JSON list of actions or an object with an `answers` list. If that object supplies `knowledge_revision` or `source_commit`, each supplied value must match the loaded snapshot. A mismatch stops the entire batch, including earlier interviews or drafts.
+
+Use `--resume` with an intact session saved by the same command. Choose also recognizes a saved Choose session in `--answers` and rejects it if required fields are missing. Use `generate --from-choose FILE` to review Choose inputs alongside a draft. Earlier Choose results without a source commit still require a matching knowledge revision. A saved file cannot grant authority to an offline observation.
+
+The `kind` prefix `generation-session-` identifies a Generate session. Both commands reject these files as action lists, and Choose cannot restore them as saved selections. Reopen the original file with the matching version of `generate --resume FILE`.
+
 Removing or revising a prerequisite can suspend a follow-up. The session keeps the preference and its conditions. When the last applicable path closes, it discards any confirmation of a conflict or rejection of a grant for that follow-up. Reopening a path requires a fresh scope decision before that confirmation can exclude a candidate. Another active path keeps the existing decision in force.
 
 Some earlier versions retained confirmations on suspended answers after removal. Such checkpoints fail validation. Preserve the original file, restart from the matching knowledge edition and enter the decisions again. Do not carry a confirmation over to a different context or edition.
